@@ -1,0 +1,12 @@
+{
+  "name": "projeto-gemini",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "start": "node index.js", "dev": "node --watch index.js" },
+  "dependencies": {
+    "@google/genai": "latest",
+    "express": "latest",
+    "node-cron": "latest",
+    "dotenv": "latest"
+  }
+}
