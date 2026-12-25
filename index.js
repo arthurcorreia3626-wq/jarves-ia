@@ -16,7 +16,7 @@ app.post('/chat', async (req,res)=>{
     const {text, imageBase64, mimeType} = req.body||{};
     const parts = [{text: `Contexto:\n${summary()}\n\nUsuário: ${text||''}`}];
     if(imageBase64) parts.push({inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}});
-    const r = await ai.models.generateContent({ model:'gemini-2.5-flash', contents:[{role:'user',parts}] });
+    const r = await ai.models.generateContent({ model:'gemini-3.5-flash-lite', contents:[{role:'user',parts}] });
     const reply = r.text;
     addLog(`chat: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
     res.json({reply});
