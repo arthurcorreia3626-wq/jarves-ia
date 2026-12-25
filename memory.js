@@ -7,3 +7,4 @@ export function addFact(fact){ const d=load(); d.facts.push({fact,at:new Date().
 export function addPending(item){ const d=load(); d.pending.push({item,at:new Date().toISOString(),done:false}); save(d); return d; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
+export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; d.results.push({item,result,at:new Date().toISOString()}); save(d); return d; }
