@@ -13,6 +13,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -119,10 +120,18 @@ public class EscutaService extends Service implements RecognitionListener {
     }
 
     private void executar(String comando) {
-        Intent i = new Intent(this, MainActivity.class);
-        i.putExtra("cmd", comando);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(i);
+        // v83: se a bolinha tem permissao, o comando abre o painel por cima
+        // da tela atual, sem interromper o que o Senhor Chefe esta fazendo.
+        if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+            Intent i = new Intent(this, BolhaService.class);
+            i.putExtra("cmd", comando);
+            startService(i);
+        } else {
+            Intent i = new Intent(this, MainActivity.class);
+            i.putExtra("cmd", comando);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(i);
+        }
         handler.postDelayed(ouvir, 2500);
     }
 
