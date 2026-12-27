@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest req) {
                 runOnUiThread(new Runnable() { public void run() { req.grant(req.getResources()); } });
