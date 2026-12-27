@@ -42,8 +42,14 @@ public class MainActivity extends Activity {
         bolha.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { ligarBolha(); }
         });
+        Button tela = new Button(this);
+        tela.setText("🖥️ Ler tela");
+        tela.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { lerTela(); }
+        });
         barra.addView(escuta, new LinearLayout.LayoutParams(0, -2, 1));
         barra.addView(bolha, new LinearLayout.LayoutParams(0, -2, 1));
+        barra.addView(tela, new LinearLayout.LayoutParams(0, -2, 1));
         raiz.addView(barra);
 
         web = new WebView(this);
@@ -58,7 +64,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 if (comandoPendente != null) {
-                    String cmd = comandoPendente.replace("\\", "\\\\").replace("'", "\\'");
+                    String cmd = comandoPendente.replace("\\", "\\\\").replace("'", "\\'")
+                        .replace("\n", " ").replace("\r", " ");
                     comandoPendente = null;
                     view.evaluateJavascript(
                         "(function(){var t=document.getElementById('text');" +
@@ -112,6 +119,22 @@ public class MainActivity extends Activity {
         }
         startService(new Intent(this, BolhaService.class));
         Toast.makeText(this, "Bolinha ligada: ela fica sobre os outros apps.", Toast.LENGTH_LONG).show();
+    }
+
+    private void lerTela() {
+        if (LerTelaService.instancia == null) {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            Toast.makeText(this, "Liga a Jarves em Acessibilidade (apps instalados) e volta, Senhor Chefe.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String texto = LerTelaService.instancia.lerAgora();
+        if (texto == null || texto.length() == 0) {
+            Toast.makeText(this, "Não achei texto nesta tela, Senhor Chefe.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (texto.length() > 3000) texto = texto.substring(0, 3000);
+        comandoPendente = "Lê esta tela e me diz o que fazer, Senhor Chefe: " + texto;
+        web.reload();
     }
 
     @Override public void onBackPressed() {
