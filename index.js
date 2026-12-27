@@ -736,10 +736,10 @@ function comandoPlacar(v,t){
 }
 function comandoEstoque(v,t){
  const NL=String.fromCharCode(10);
- const norm=function(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()};
+ const norm=function(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim()};
  const tn=norm(t);
  const brl=function(x){return 'R$ '+Number(x||0).toFixed(2).replace('.',',')};
- const num=function(x){return parseFloat(String(x).replace(/\./g,'').replace(',','.'))};
+ const num=function(x){return parseFloat(String(x).replace(/\\./g,'').replace(',','.'))};
  function ler(){try{const a=JSON.parse(localStorage.getItem('jarves-estoque')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
  function salvar(a){try{localStorage.setItem('jarves-estoque',JSON.stringify(a.slice(-300)))}catch(e){}}
  function acha(a,nome){const n=norm(nome);let i=a.findIndex(function(x){return norm(x.produto)===n});if(i<0)i=a.findIndex(function(x){return norm(x.produto).indexOf(n)>=0||n.indexOf(norm(x.produto))>=0});return i}
@@ -756,21 +756,21 @@ function comandoEstoque(v,t){
   if(baixo.length)linhas.push('⚠️ Repor logo: '+baixo.map(function(x){return x.produto+' ('+x.qtd+')'}).join(', ')+'.');
   return linhas.join(NL);
  }
- let m=/^apaga(?:r)? estoque\s+(.+)$/.exec(tn);
+ let m=/^apaga(?:r)? estoque\\s+(.+)$/.exec(tn);
  if(m){
   const a=ler();const i=acha(a,m[1]);
   if(i<0)return '📦 Não achei “'+m[1]+'” no estoque, Senhor Chefe. Fala “meu estoque” pra ver os nomes.';
   const x=a.splice(i,1)[0];salvar(a);
   return '📦 Tirei do estoque, Senhor Chefe: '+x.produto+' ('+x.qtd+' unidade(s)). Sobraram '+a.length+' produto(s).';
  }
- m=/^(?:chegou|chegaram|entrada(?: de estoque)?|entrou)\s+(\d+)\s+(?:de\s+)?(.+)$/.exec(tn);
+ m=/^(?:chegou|chegaram|entrada(?: de estoque)?|entrou)\\s+(\\d+)\\s+(?:de\\s+)?(.+)$/.exec(tn);
  if(m){
   const q=parseInt(m[1],10);const nome=m[2].trim();const a=ler();const i=acha(a,nome);
   if(i<0){a.push({produto:nome,qtd:q,custo:0,at:Date.now()});salvar(a);return '📦 Estoque criado, Senhor Chefe: '+nome+' com '+q+' unidade(s). Quer custo? Fala “estoque '+nome+' '+q+' custo 30”.';}
   a[i].qtd+=q;a[i].at=Date.now();salvar(a);
   return '📦 Entrada anotada, Senhor Chefe: +'+q+' de '+a[i].produto+'. Agora tem '+a[i].qtd+' unidade(s).';
  }
- m=/^(?:saiu|sairam|saida(?: de estoque)?|baixa(?: de estoque)?|tirei do estoque)\s+(\d+)\s+(?:de\s+)?(.+)$/.exec(tn);
+ m=/^(?:saiu|sairam|saida(?: de estoque)?|baixa(?: de estoque)?|tirei do estoque)\\s+(\\d+)\\s+(?:de\\s+)?(.+)$/.exec(tn);
  if(m){
   const q=parseInt(m[1],10);const nome=m[2].trim();const a=ler();const i=acha(a,nome);
   if(i<0)return '📦 Não achei “'+nome+'” no estoque, Senhor Chefe. Fala “meu estoque” pra ver, ou cadastra: “estoque '+nome+' 10”.';
@@ -779,7 +779,7 @@ function comandoEstoque(v,t){
   const aviso=a[i].qtd===0?NL+'🔴 ZEROU, Senhor Chefe: '+a[i].produto+' acabou no estoque.':a[i].qtd<=2?NL+'⚠️ ESTOQUE BAIXO: só restam '+a[i].qtd+' de '+a[i].produto+'. Hora de repor.':'';
   return '📦 Saída anotada, Senhor Chefe: -'+q+' de '+a[i].produto+'. Restam '+a[i].qtd+' unidade(s).'+aviso;
  }
- m=/^estoque\s+(.+?)\s+(\d+)(?:\s*(?:unidades?|un|pecas?))?(?:\s+custo\s*(?:de\s*)?r?\$?\s*(\d+(?:[.,]\d+)?))?$/.exec(tn);
+ m=/^estoque\\s+(.+?)\\s+(\\d+)(?:\\s*(?:unidades?|un|pecas?))?(?:\\s+custo\\s*(?:de\\s*)?r?\\$?\\s*(\\d+(?:[.,]\\d+)?))?$/.exec(tn);
  if(m){
   const nome=m[1].trim();const q=parseInt(m[2],10);const custo=m[3]?num(m[3]):null;
   const a=ler();const i=acha(a,nome);
