@@ -1,21 +1,29 @@
-# Jarves Android (próxima etapa)
-App Android que abre https://jarves-ia.onrender.com e adiciona:
-- bolinha flutuante sobre outros apps (permissão do Senhor Chefe)
-- ler tela em tempo real (permissão de acessibilidade/captura)
-- pesquisar aparelhos no Wi-Fi e pedir permissão por aparelho
-- assistente padrão do celular
-- alarme, ligar, abrir apps de verdade
+# Jarves Android — APK compilado (2026-12-27, v79)
 
-## Escuta "Jarves" sempre ligada (pedido 2026-12-27)
-Na página/PWA (v78) a escuta funciona com a Jarves aberta: "ativar escuta" ->
-falar "Jarves" -> bolinha acende -> "O que manda, Senhor Chefe?" -> comando
-executado; "ler minha tela" pede permissão de compartilhamento na hora.
-Com o app fechado / sobre outros apps, o Android exige app de verdade:
-1. Foreground service com microfone (permissão RECORD_AUDIO + notificação fixa
-   visível "Jarves escutando" + botão desligar) detectando a palavra Jarves.
-2. Sobreposição (SYSTEM_ALERT_WINDOW) pra bolinha sobre outros apps.
-3. MediaProjection (permissão na hora) ou acessibilidade pra ler tela de
-   outros apps; assistente padrão via VoiceInteractionService.
-Próximo passo exato: compilar este scaffold num APK instalável com o
-foreground service de escuta e a bolinha, testar no celular do Senhor Chefe
-com as permissões dele, um passo por vez.
+App Android de verdade da Jarves, compilado e assinado (`jarves.apk`, 21 KB,
+pacote `com.jarves.ia`, Android 8+). Código em Java puro (sem Gradle):
+`./compilar-apk.sh saida.apk` com JDK 17 + SDK platform 34/build-tools 34.
+O `MainActivity.kt` antigo foi substituído pelo `MainActivity.java`
+(apagar o .kt do repo — o push por snapshot não deleta arquivo).
+
+## O que já faz
+- Abre a Jarves do Render (WebView com microfone liberado pra página).
+- 🫧 Bolinha flutuante sobre outros apps (`BolhaService`, permissão de
+  sobreposição): arrasta, toca pra abrir a Jarves, segura pra desligar.
+- 👂 Escuta "Jarves" com o app fechado (`EscutaService`): serviço em
+  primeiro plano com notificação fixa + botão Desligar, reconhecedor pt-BR
+  em loop; ouviu "Jarves" -> vibra, pergunta "O que manda, Senhor Chefe?"
+  e executa o comando falado (ou "Jarves, que horas são" numa frase só),
+  abrindo a Jarves já com o comando digitado e enviado.
+
+## Instalação (passo do Senhor Chefe)
+1. Abrir `jarves.apk`, tocar Instalar (permitir instalar deste app se pedir).
+2. Abrir a Jarves, tocar "👂 Escuta Jarves" e permitir o microfone.
+3. Tocar "🫧 Bolinha" e permitir "sobre outros apps".
+Ainda NÃO testado no celular dele — primeiro teste é com ele, um passo por vez.
+
+## Falta (próximos degraus)
+- Ler tela de outros apps (acessibilidade ou MediaProjection com permissão).
+- Assistente padrão do celular (VoiceInteractionService).
+- Casa/eletrodomésticos via Wi-Fi com permissão por aparelho.
+- Ícone/adaptive icon e tela própria (hoje é a página do Render dentro do app).
