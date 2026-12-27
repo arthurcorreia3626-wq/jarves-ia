@@ -2433,11 +2433,16 @@ app.post('/voz', async (req,res)=>{
     let ultimoErro = null;
     for(const modelo of modelos){
       try{
-        const r = await ai.models.generateContent({
-          model: modelo,
-          contents: [{role:'user', parts:[{text:'Fale em português brasileiro, com voz masculina grave, calma e educada, como um mordomo, em ritmo natural. Diga exatamente isto: ' + texto}]}],
-          config: { responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } } }
+        const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY||''},
+          body: JSON.stringify({
+            contents:[{role:'user', parts:[{text:'Fale em português brasileiro, com voz masculina grave, calma e educada, como um mordomo, em ritmo natural. Diga exatamente isto: ' + texto}]}],
+            generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } } }
+          })
         });
+        const r = await resp.json();
+        if(!resp.ok) throw new Error('TTS '+resp.status+': '+JSON.stringify(r).slice(0,180));
         const partes = (((r.candidates||[])[0]||{}).content||{}).parts || [];
         const audio = partes.find(x=>x.inlineData && x.inlineData.data);
         if(!audio) throw new Error('modelo nao devolveu audio');
