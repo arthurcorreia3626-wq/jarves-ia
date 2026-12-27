@@ -542,13 +542,13 @@ function desenharCena(ctx,tipo,cx,cy,esc,t,p,detalhe){
 
 function pecasDoObjeto(nome){
  const n=normCena(nome);
- if(/\b(moto|motocicleta|motinha)\b/.test(n))return ['Rodas','Quadro','Motor','Tanque','Guidão','Farol','Escapamento','Banco'];
- if(/\b(carro|automovel|veiculo)\b/.test(n))return ['Rodas','Chassi','Motor','Carroceria','Portas','Faróis','Vidros','Acabamento'];
- if(/\b(casa|predio|apartamento)\b/.test(n))return ['Fundação','Paredes','Telhado','Porta','Janelas','Energia','Acabamento'];
- if(/\b(robo|armadura|jarves)\b/.test(n))return ['Base','Pernas','Tronco','Braços','Cabeça','Núcleo de energia','Acabamento'];
- if(/\b(bicicleta|bike)\b/.test(n))return ['Rodas','Quadro','Guidão','Banco','Pedais','Corrente','Acabamento'];
- if(/\b(aviao|aeronave|drone)\b/.test(n))return ['Fuselagem','Asas','Motores','Cauda','Cabine','Trem de pouso','Acabamento'];
- if(/\b(barco|navio|lancha)\b/.test(n))return ['Casco','Convés','Motor','Cabine','Mastro','Leme','Acabamento'];
+ if(/\\b(moto|motocicleta|motinha)\\b/.test(n))return ['Rodas','Quadro','Motor','Tanque','Guidão','Farol','Escapamento','Banco'];
+ if(/\\b(carro|automovel|veiculo)\\b/.test(n))return ['Rodas','Chassi','Motor','Carroceria','Portas','Faróis','Vidros','Acabamento'];
+ if(/\\b(casa|predio|apartamento)\\b/.test(n))return ['Fundação','Paredes','Telhado','Porta','Janelas','Energia','Acabamento'];
+ if(/\\b(robo|armadura|jarves)\\b/.test(n))return ['Base','Pernas','Tronco','Braços','Cabeça','Núcleo de energia','Acabamento'];
+ if(/\\b(bicicleta|bike)\\b/.test(n))return ['Rodas','Quadro','Guidão','Banco','Pedais','Corrente','Acabamento'];
+ if(/\\b(aviao|aeronave|drone)\\b/.test(n))return ['Fuselagem','Asas','Motores','Cauda','Cabine','Trem de pouso','Acabamento'];
+ if(/\\b(barco|navio|lancha)\\b/.test(n))return ['Casco','Convés','Motor','Cabine','Mastro','Leme','Acabamento'];
  return ['Base','Estrutura','Encaixes','Energia','Detalhes','Acabamento'];
 }
 function montarNoPalco(nome){
@@ -571,7 +571,7 @@ function desenharCriacao(ctx,cx,cy,esc,t,p){
  function circ(x,y,r,i,cheio){ctx.strokeStyle=cor(i);ctx.lineWidth=3.4;ctx.beginPath();ctx.arc(cx+x*u,cy+y*u,r*u,0,Math.PI*2);ctx.stroke();if(cheio){ctx.fillStyle=cor(i);ctx.fill()}}
  function ret(x,y,w,h,i){ctx.strokeStyle=cor(i);ctx.lineWidth=3.2;ctx.strokeRect(cx+x*u,cy+y*u,w*u,h*u)}
  function rotulo(i,x,y){if(!tem(i))return;ctx.font='700 12px system-ui';ctx.textAlign='center';ctx.fillStyle=p>=(i+1)/total?verde:claro;ctx.fillText(holoMontagem.pecas[i].toUpperCase(),cx+x*u,cy+y*u)}
- if(/\b(moto|motocicleta|motinha)\b/.test(nome)){
+ if(/\\b(moto|motocicleta|motinha)\\b/.test(nome)){
   if(tem(0)){circ(-95,62,38,0);circ(-95,62,9,0,true);circ(100,62,38,0);circ(100,62,9,0,true);
    for(let k=0;k<4;k++){const a=t*1.2+k*Math.PI/2;linha(-95,62,-95+Math.cos(a)*34,62+Math.sin(a)*34,0);linha(100,62,100+Math.cos(a)*34,62+Math.sin(a)*34,0)}rotulo(0,-95,122)}
   if(tem(1)){linha(-95,62,-30,-8,1);linha(-30,-8,45,-18,1);linha(45,-18,100,62,1);linha(-30,-8,0,55,1);linha(0,55,45,-18,1);rotulo(1,-52,-28)}
@@ -581,7 +581,7 @@ function desenharCriacao(ctx,cx,cy,esc,t,p){
   if(tem(5)){circ(84,-34,14,5);ctx.fillStyle=amarelo;ctx.beginPath();ctx.moveTo(cx+98*u,cy-34*u);ctx.lineTo(cx+150*u,cy-52*u);ctx.lineTo(cx+150*u,cy-12*u);ctx.closePath();ctx.globalAlpha=0.28+0.18*Math.sin(t*5);ctx.fill();ctx.globalAlpha=1;rotulo(5,120,-66)}
   if(tem(6)){linha(8,52,-70,74,6);linha(-70,74,-118,66,6);ret(-128,56,24,17,6);rotulo(6,-92,44)}
   if(tem(7)){linha(-72,-24,-8,-30,7);linha(-72,-24,-62,-6,7);rotulo(7,-58,-44)}
- }else if(/\b(carro|automovel|veiculo)\b/.test(nome)){
+ }else if(/\\b(carro|automovel|veiculo)\\b/.test(nome)){
   if(tem(0)){circ(-82,58,30,0);circ(84,58,30,0);rotulo(0,-82,108)}
   if(tem(1)){linha(-125,58,125,58,1);rotulo(1,0,84)}
   if(tem(2)){ret(52,8,52,34,2);rotulo(2,78,-4)}
@@ -590,7 +590,7 @@ function desenharCriacao(ctx,cx,cy,esc,t,p){
   if(tem(5)){circ(116,18,12,5);circ(-118,20,10,5);rotulo(5,116,-8)}
   if(tem(6)){linha(-48,-8,22,-12,6);linha(22,-12,58,-44,6);linha(-48,-8,-30,-44,6);linha(-30,-44,58,-44,6);rotulo(6,8,-60)}
   if(tem(7)){linha(-128,42,-140,58,7);linha(128,42,142,58,7);rotulo(7,0,-84)}
- }else if(/\b(casa|predio|apartamento)\b/.test(nome)){
+ }else if(/\\b(casa|predio|apartamento)\\b/.test(nome)){
   if(tem(0)){linha(-105,82,105,82,0);rotulo(0,0,106)}
   if(tem(1)){ret(-78,-18,156,100,1);rotulo(1,-104,34)}
   if(tem(2)){linha(-98,-18,0,-88,2);linha(0,-88,98,-18,2);rotulo(2,0,-104)}
@@ -662,8 +662,8 @@ function iniciarHolo(){
 }
 function comandoPalco(v,t){
  const tn=normCena(t);
- if(/^(criar|montar|cria|monta|crie|monte|construir|construa|desenhar|desenha|desenhe|projetar|projete|fazer|faca)\s+(um|uma|o|a)?\s*(roteiro|anuncio|oferta|cupom|sorteio|codigo|senha|pin|link|status|plano|legenda|bio|titulo|descricao|gancho|stories|orcamento|cobranca|proposta|entrega|recibo|conta|aparelho|alarme|compromisso|nota|tarefa|ideia|cliente|pedido|estoque|cofrinho|aniversario)\b/.test(tn))return null;
- const m=/^(?:criar|montar|cria|monta|crie|monte|construir|construa|desenhar|desenha|desenhe|projetar|projete|fazer|faca)\s+(?:um\s+|uma\s+|o\s+|a\s+)?(.{2,60})$/.exec(tn);
+ if(/^(criar|montar|cria|monta|crie|monte|construir|construa|desenhar|desenha|desenhe|projetar|projete|fazer|faca)\\s+(um|uma|o|a)?\\s*(roteiro|anuncio|oferta|cupom|sorteio|codigo|senha|pin|link|status|plano|legenda|bio|titulo|descricao|gancho|stories|orcamento|cobranca|proposta|entrega|recibo|conta|aparelho|alarme|compromisso|nota|tarefa|ideia|cliente|pedido|estoque|cofrinho|aniversario)\\b/.test(tn))return null;
+ const m=/^(?:criar|montar|cria|monta|crie|monte|construir|construa|desenhar|desenha|desenhe|projetar|projete|fazer|faca)\\s+(?:um\\s+|uma\\s+|o\\s+|a\\s+)?(.{2,60})$/.exec(tn);
  if(!m)return null;
  const nome=m[1].trim();
  const pecas=montarNoPalco(nome);
