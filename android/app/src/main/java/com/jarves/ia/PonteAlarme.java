@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.app.role.RoleManager;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 
 import java.util.HashSet;
@@ -39,7 +41,38 @@ public class PonteAlarme {
     }
 
     @JavascriptInterface
-    public String versaoApp() { return "v84"; }
+    public String versaoApp() { return "v85"; }
+
+    @JavascriptInterface
+    public String ehAssistentePadrao() {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                RoleManager rm = (RoleManager) ctx.getSystemService(Context.ROLE_SERVICE);
+                return (rm != null && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) ? "sim" : "nao";
+            }
+        } catch (Exception ignored) {}
+        return "nao";
+    }
+
+    @JavascriptInterface
+    public String abrirAssistentePadrao() {
+        try {
+            Intent i = null;
+            if (Build.VERSION.SDK_INT >= 29) {
+                RoleManager rm = (RoleManager) ctx.getSystemService(Context.ROLE_SERVICE);
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)
+                        && !rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                    i = rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT);
+                }
+            }
+            if (i == null) i = new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            return "ok";
+        } catch (Exception e) {
+            return "erro";
+        }
+    }
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences("jarves-alarmes-nativos", Context.MODE_PRIVATE);
