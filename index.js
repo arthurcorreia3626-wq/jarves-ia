@@ -2729,6 +2729,29 @@ function fontesDaResposta(r){
     return fontes;
   }catch(e){ return []; }
 }
+
+function _decXml(x){
+  return String(x||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/<[^>]+>/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
+async function buscarNoticias(q){
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&hl=pt-BR&gl=BR&ceid=BR:pt-419';
+  const resp=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0'}});
+  if(!resp.ok)throw new Error('noticias '+resp.status);
+  const xml=await resp.text();
+  const itens=[];
+  for(const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)){
+    const bloco=m[1];
+    const titulo=_decXml((bloco.match(/<title>([\s\S]*?)<\/title>/)||[])[1]);
+    const link=_decXml((bloco.match(/<link>([\s\S]*?)<\/link>/)||[])[1]);
+    const data=_decXml((bloco.match(/<pubDate>([\s\S]*?)<\/pubDate>/)||[])[1]);
+    if(titulo&&link)itens.push({titulo:titulo,url:link,data:data});
+    if(itens.length>=6)break;
+  }
+  return itens;
+}
 async function gerarComPesquisa(textoPedido){
   const modelos=['gemini-3.8-flash','gemini-3.5-flash-lite'];
   let ultimoErro=null;
@@ -2744,6 +2767,20 @@ async function gerarComPesquisa(textoPedido){
       return {texto:r.text,fontes:fontes,modelo:modelo};
     }catch(e){ ultimoErro=e; addLog('pesquisa falhou '+modelo+': '+e.message); }
   }
+  // cota da busca do Google estourou: plano B gratis com noticias reais
+  try{
+    const itens=await buscarNoticias(textoPedido);
+    if(itens.length){
+      const lista=itens.map((it,i)=>(i+1)+'. '+it.titulo+(it.data?' ('+it.data+')':'')).join('\n');
+      const r=await ai.models.generateContent({
+        model:'gemini-3.5-flash-lite',
+        contents:[{role:'user',parts:[{text:'Senhor Chefe pediu pesquisa: '+textoPedido+'\n\nResultados reais de agora (Google News):\n'+lista+'\n\nResponde curto e direto em pt-BR usando SO esses resultados: o que achou e o proximo passo. Se os resultados nao responderem a pergunta, diz isso sem inventar.'}]}],
+        config:{systemInstruction:TREINO_JARVES}
+      });
+      addLog('pesquisa noticias ok: itens='+itens.length+' q='+String(textoPedido).slice(0,80));
+      return {texto:r.text,fontes:itens.slice(0,5).map(it=>({titulo:it.titulo,url:it.url})),modelo:'noticias'};
+    }
+  }catch(e){ addLog('pesquisa noticias falhou: '+e.message); }
   throw ultimoErro||new Error('pesquisa indisponivel');
 }
 function comFontes(texto,fontes){
@@ -2762,12 +2799,12 @@ app.post('/chat', async (req,res)=>{
       try{
         const pesq = await gerarComPesquisa(text);
         return res.json({reply:comFontes(pesq.texto,pesq.fontes), fontes:pesq.fontes, pesquisa:true});
-      }catch(e){ addLog('pesquisa caiu pro normal: '+e.message); }
+      }catch(e){ addLog('pesquisa caiu pro normal: '+e.message); body._semFontes=true; }
     }
     const parts = [{text: `Memória:\n${summary()}\n\nSenhor Chefe: ${text||'[imagem]'}`}];
     if(imageBase64) parts.push({inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}});
     const r = await ai.models.generateContent({ model:'gemini-3.5-flash-lite', contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES} });
-    const reply = r.text;
+    const reply = (body._semFontes?'⚠️ Não consegui pesquisar com fontes agora, Senhor Chefe (cota grátis da busca). Resposta sem fontes:\n\n':'') + r.text;
     addLog(`chat: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
     res.json({reply});
   }catch(e){ res.status(500).json({error:e.message}); }
