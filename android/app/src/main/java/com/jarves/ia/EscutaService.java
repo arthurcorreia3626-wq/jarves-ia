@@ -18,6 +18,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -45,8 +46,9 @@ public class EscutaService extends Service implements RecognitionListener {
             public void onInit(int status) {
                 if (status == TextToSpeech.SUCCESS) {
                     voz.setLanguage(new Locale("pt", "BR"));
-                    voz.setPitch(0.92f);
-                    voz.setSpeechRate(0.96f);
+                    escolherVozMasculina();
+                    voz.setPitch(0.9f);
+                    voz.setSpeechRate(0.98f);
                 }
             }
         });
@@ -122,6 +124,32 @@ public class EscutaService extends Service implements RecognitionListener {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(i);
         handler.postDelayed(ouvir, 2500);
+    }
+
+    // Voz de mordomo: prefere voz masculina pt-BR do aparelho; feminina vai pro fim.
+    private void escolherVozMasculina() {
+        try {
+            Voice melhor = null;
+            int melhorPontos = Integer.MIN_VALUE;
+            for (Voice v : voz.getVoices()) {
+                Locale loc = v.getLocale();
+                if (loc == null || !"pt".equals(loc.getLanguage())) continue;
+                String nome = normalizar(v.getName());
+                int pontos = 0;
+                if ("BR".equals(loc.getCountry())) pontos += 50;
+                if (nome.matches(".*(^|[^a-z])(male|masculin[oa]|homem)([^a-z]|$).*")
+                        || nome.matches(".*(antonio|donato|fabio|humberto|julio|nicolau|valerio|felipe|rafael|daniel|ricardo|bruno|carlos|paulo|lucas|thiago|gabriel|miguel|pedro|joao|marcos|andre|fernando|rodrigo|diego|leandro|vinicius|eduardo|gustavo|henrique|alexandre|roberto|sergio|jorge|luiz|francisco|manuel).*"))
+                    pontos += 600;
+                else if (nome.matches(".*(^|[^a-z])(female|feminin[oa]|mulher)([^a-z]|$).*")
+                        || nome.matches(".*(francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|luciana|camila|vitoria|fernanda|maria|julia|beatriz|larissa|amanda|patricia|aline|carla|renata|tatiane|vanessa|priscila|debora|raquel|simone|adriana|cristina|fabiana|mariana|gabriela|natalia|ines|joana|marta|rita|sofia|helena|alice|laura|clara).*"))
+                    pontos -= 600;
+                if (nome.contains("natural") || nome.contains("neural")) pontos += 60;
+                if (nome.contains("google")) pontos += 40;
+                if (!v.isNetworkConnectionRequired()) pontos += 10;
+                if (pontos > melhorPontos) { melhorPontos = pontos; melhor = v; }
+            }
+            if (melhor != null) voz.setVoice(melhor);
+        } catch (Exception ignored) { }
     }
 
     private void falar(String texto) {
