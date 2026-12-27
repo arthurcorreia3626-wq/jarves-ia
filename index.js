@@ -2355,12 +2355,12 @@ function comandoAppAndroid(v,t){
  const n=normEscuta(t);
  if(!/^(app android|baixar app|instalar apk|apk|bolinha sobre (os )?apps|app de verdade)$/.test(n))return null;
  const NL=String.fromCharCode(10);
- return '📱 App Android da Jarves pronto, Senhor Chefe — compilado e assinado (jarves.apk, 21 KB).'+NL+
+ return '📱 App Android da Jarves pronto, Senhor Chefe — compilado e assinado (jarves-v80.apk, 25 KB).'+NL+
  'O que ele faz que esta página não faz:'+NL+
  '🫧 Bolinha ⚙️ sobre qualquer app — arrasta, toca pra me abrir sem sair da tela, segura pra desligar.'+NL+
  '👂 Escuta “Jarves” com o app fechado: notificação fixa “Jarves escutando” com botão Desligar; tu fala “Jarves”, eu pergunto “O que manda, Senhor Chefe?” e executo o comando.'+NL+
  '🖥️ Ler tela de outros apps (novo na v80): no app, botão “Ler tela” — na primeira vez ele abre Acessibilidade pra tu ligar a Jarves (apps instalados); depois, tocando em “Ler tela”, eu leio o texto da tela e te digo o que fazer. Só leio quando tu toca, não gravo tela sozinha.'+NL+
- 'Passo único teu: abre o arquivo jarves.apk que te mandei no chat, toca Instalar (se o Android perguntar, permite instalar deste app) e abre a Jarves. Aí são 2 toques dentro dela: “👂 Escuta Jarves” (permite o microfone) e “🫧 Bolinha” (permite sobre outros apps).'+NL+
+ 'Passo único teu: abre o arquivo jarves.apk que te mandei no chat, toca Instalar (se o Android perguntar, permite instalar deste app) e abre a Jarves. Aí são 3 toques dentro dela: “👂 Escuta Jarves” (permite o microfone), “🫧 Bolinha” (permite sobre outros apps) e “🖥️ Ler tela” (liga em Acessibilidade).'+NL+
  'Honesto: ainda não testado no teu celular — se travar em alguma permissão, me manda a foto da tela que eu te digo o toque exato. Assistente padrão e casa Wi-Fi são o próximo degrau do app.';
 }
 function comandoEscuta(v,t){
