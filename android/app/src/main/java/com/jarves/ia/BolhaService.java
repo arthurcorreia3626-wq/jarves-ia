@@ -148,6 +148,7 @@ public class BolhaService extends Service {
             webPainel.getSettings().setDomStorageEnabled(true);
             webPainel.getSettings().setMediaPlaybackRequiresUserGesture(false);
             webPainel.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
+            webPainel.addJavascriptInterface(new PonteAudio(this, null, webPainel), "JarvesAudio");
             webPainel.setWebChromeClient(new WebChromeClient() {
                 @Override public void onPermissionRequest(final PermissionRequest req) {
                     req.grant(req.getResources());

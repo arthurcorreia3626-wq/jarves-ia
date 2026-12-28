@@ -36,6 +36,7 @@ import android.widget.Toast;
 // liga com a permissao do Senhor Chefe, um passo por vez.
 public class MainActivity extends Activity {
     private WebView web;
+    private PonteAudio ponteAudio;
     private String comandoPendente;
     // Reconexao (v97, sugestao do Manus revisada): detectar rede, tela offline
     // e backoff 1s->30s, max 6 tentativas, sem reload em loop.
@@ -154,6 +155,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
         web.addJavascriptInterface(new PonteCasa(this), "JarvesCasa");
         web.addJavascriptInterface(new PonteSeguranca(this), "JarvesSeguranca");
+        ponteAudio = new PonteAudio(this, this, web);
+        web.addJavascriptInterface(ponteAudio, "JarvesAudio");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest req) {
                 // v98: microfone/camera so pra origem da Jarves, nunca pra outro site
@@ -214,6 +217,15 @@ public class MainActivity extends Activity {
         if (cmd != null) {
             comandoPendente = cmd;
             web.reload();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int codigo, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(codigo, perms, res);
+        // v130: permitiu o microfone pelo botao Audio -> ja comeca a ouvir
+        if (codigo == 7 && res.length > 0
+                && res[0] == PackageManager.PERMISSION_GRANTED && ponteAudio != null) {
+            ponteAudio.ouvirUmaVez();
         }
     }
 
