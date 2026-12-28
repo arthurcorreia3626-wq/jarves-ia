@@ -2035,8 +2035,8 @@ async function comandoTarefasAviso(v,t){
   try{localStorage.setItem('jarves-aviso-tarefa','off')}catch(e){}
   return '🔕 Aviso desligado, Senhor Chefe. Os resultados continuam guardados: fala “resultados” quando quiser ver. Religar: “avisa quando terminar”.';
  }
- const mc=tn.match(/^(?:cancela|cancelar|apaga|apagar) tarefa (\d+)$/);
- const mr=tn.match(/^(?:refaz|refazer|tenta de novo|tentar de novo)(?: a)? tarefa (\d+)$/);
+ const mc=tn.match(/^(?:cancela|cancelar|apaga|apagar) tarefa (\\d+)$/);
+ const mr=tn.match(/^(?:refaz|refazer|tenta de novo|tentar de novo)(?: a)? tarefa (\\d+)$/);
  if(mc||mr){
   const n=parseInt((mc||mr)[1],10);
   let j=null; try{const r=await fetch('/tasks'); if(r.ok)j=await r.json()}catch(e){}
