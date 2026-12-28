@@ -4,7 +4,20 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.widget.TextView;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -24,6 +37,73 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private WebView web;
     private String comandoPendente;
+    // Reconexao (v97, sugestao do Manus revisada): detectar rede, tela offline
+    // e backoff 1s->30s, max 6 tentativas, sem reload em loop.
+    private TextView avisoRede;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private int tentativa = 0;
+    private boolean paginaOk = false;
+    private ConnectivityManager.NetworkCallback callbackRede;
+
+    private boolean temInternet() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return false;
+        Network n = cm.getActiveNetwork();
+        if (n == null) return false;
+        NetworkCapabilities c = cm.getNetworkCapabilities(n);
+        return c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
+    private void mostrarAviso(String texto) {
+        avisoRede.setText(texto);
+        avisoRede.setVisibility(texto == null ? View.GONE : View.VISIBLE);
+    }
+
+    private void reconectarComAtraso() {
+        if (tentativa >= 6) {
+            mostrarAviso("⚠️ Sem ligação com a Jarves, Senhor Chefe. Confere a internet e toca aqui pra tentar de novo.");
+            return;
+        }
+        long atraso = Math.min(30000L, 1000L * (1L << tentativa));
+        tentativa++;
+        mostrarAviso("📡 A Jarves está acordando o servidor… tentativa " + tentativa + " de 6.");
+        handler.postDelayed(new Runnable() {
+            public void run() {
+                if (temInternet()) web.reload(); else reconectarComAtraso();
+            }
+        }, atraso);
+    }
+
+    private void observarRede() {
+        final ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        NetworkRequest req = new NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
+        callbackRede = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) {
+                runOnUiThread(new Runnable() { public void run() {
+                    web.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                    if (!paginaOk) reconectarComAtraso();
+                }});
+            }
+            @Override public void onLost(Network n) {
+                runOnUiThread(new Runnable() { public void run() {
+                    web.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                    mostrarAviso("📴 Sem internet, Senhor Chefe. A conversa guardada continua aqui; mando quando voltar.");
+                }});
+            }
+        };
+        cm.registerNetworkCallback(req, callbackRede);
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null && callbackRede != null) {
+            try { cm.unregisterNetworkCallback(callbackRede); } catch (Exception e) {}
+        }
+        super.onDestroy();
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -51,11 +131,22 @@ public class MainActivity extends Activity {
         barra.addView(bolha, new LinearLayout.LayoutParams(0, -2, 1));
         barra.addView(tela, new LinearLayout.LayoutParams(0, -2, 1));
         raiz.addView(barra);
+        avisoRede = new TextView(this);
+        avisoRede.setTextColor(Color.WHITE);
+        avisoRede.setBackgroundColor(Color.rgb(22, 78, 99));
+        avisoRede.setPadding(24, 16, 24, 16);
+        avisoRede.setVisibility(View.GONE);
+        avisoRede.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { tentativa = 0; reconectarComAtraso(); }
+        });
+        raiz.addView(avisoRede);
 
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.getSettings().setCacheMode(temInternet()
+            ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
         web.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
         web.addJavascriptInterface(new PonteCasa(this), "JarvesCasa");
         web.setWebChromeClient(new WebChromeClient() {
@@ -64,7 +155,14 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                if (req.isForMainFrame()) { paginaOk = false; reconectarComAtraso(); }
+            }
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse resp) {
+                if (req.isForMainFrame() && resp.getStatusCode() >= 500) { paginaOk = false; reconectarComAtraso(); }
+            }
             @Override public void onPageFinished(WebView view, String url) {
+                paginaOk = true; tentativa = 0; mostrarAviso(null);
                 if (comandoPendente != null) {
                     String cmd = comandoPendente.replace("\\", "\\\\").replace("'", "\\'")
                         .replace("\n", " ").replace("\r", " ");
@@ -80,6 +178,8 @@ public class MainActivity extends Activity {
         setContentView(raiz);
 
         if (getIntent() != null) comandoPendente = getIntent().getStringExtra("cmd");
+        observarRede();
+        if (!temInternet()) mostrarAviso("📴 Sem internet, Senhor Chefe. Abro o guardado e reconecto quando voltar.");
         web.loadUrl("https://jarves-ia.onrender.com");
 
         if (Build.VERSION.SDK_INT >= 23) {
