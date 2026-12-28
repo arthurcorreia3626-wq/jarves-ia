@@ -20,6 +20,7 @@ function save(d){
     if(fs.existsSync(FILE)&&_lerValido(FILE)) fs.copyFileSync(FILE, FILE+'.bak');
     fs.renameSync(tmp, FILE);
   } else { try{fs.unlinkSync(tmp);}catch(e){} }
+  agendarEnvioRemoto(d);
 }
 export function getMemory(){ return load(); }
 export function addFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
@@ -64,3 +65,74 @@ export function addRoutine(hora,item){ const d=load(); if(!d.routines)d.routines
 export function removeRoutine(hora,item){ const d=load(); const antes=(d.routines||[]).length; const k=chaveRotina({hora,item}); d.routines=(d.routines||[]).filter(r=>chaveRotina(r)!==k); save(d); return {removed:antes-d.routines.length,routines:d.routines}; }
 export function syncRoutines(routines){ const d=load(); if(!d.routines)d.routines=[]; const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,500); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const k=chaveRotina({hora,item}); if(!vistos.has(k)){ vistos.add(k); d.routines.push({hora,item,ultimaExecucao:'',at:new Date().toISOString()}); added++; } } save(d); return {added,routines:d.routines}; }
 export function checkRoutines(hoje,horaAtual){ const d=load(); const disparadas=[]; for(const r of (d.routines||[])){ if(r.ultimaExecucao!==hoje && horaAtual>=r.hora){ r.ultimaExecucao=hoje; d.pending.push({item:'Rotina das '+r.hora+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente'}); disparadas.push({hora:r.hora,item:r.item}); } } if(disparadas.length)save(d); return disparadas; }
+
+// ===== v128: memoria permanente no servidor (banco externo gratuito) =====
+// O Render gratis apaga o disco ao reiniciar. Com JARVES_DB_URL +
+// JARVES_DB_TOKEN no Render (banco Redis REST gratuito, ex.: Upstash),
+// toda gravacao sobe pro banco e, ao ligar, o servidor baixa e junta com
+// o arquivo local — memoria/tarefas/resultados/rotinas sobrevivem sem
+// depender de abrir no celular. Sem as variaveis, nada muda. Token so no
+// Render, nunca no chat nem no codigo.
+const DB_URL=(process.env.JARVES_DB_URL||'').replace(/\/+$/,'');
+const DB_TOKEN=process.env.JARVES_DB_TOKEN||'';
+let _dbUltimoEnvio='',_dbUltimaLeitura='',_dbUltimoErro='',_dbTimer=null,_dbEnviando=false;
+function bancoConfigurado(){ return !!(DB_URL&&DB_TOKEN); }
+export function bancoRemotoStatus(){
+  return {configurado:bancoConfigurado(),ultimoEnvio:_dbUltimoEnvio||null,
+    ultimaLeitura:_dbUltimaLeitura||null,ultimoErro:_dbUltimoErro||null};
+}
+function agendarEnvioRemoto(d){
+  if(!bancoConfigurado())return;
+  clearTimeout(_dbTimer);
+  _dbTimer=setTimeout(()=>{ enviarBancoRemoto(d).catch(()=>{}); },1500);
+}
+async function enviarBancoRemoto(d){
+  if(!bancoConfigurado()||_dbEnviando)return;
+  _dbEnviando=true;
+  try{
+    const r=await fetch(DB_URL+'/set/jarves-memoria',{method:'POST',
+      headers:{Authorization:'Bearer '+DB_TOKEN,'Content-Type':'text/plain'},
+      body:JSON.stringify(d),signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    _dbUltimoEnvio=new Date().toISOString(); _dbUltimoErro='';
+  }catch(e){ _dbUltimoErro=String((e&&e.message)||e).slice(0,120); }
+  finally{ _dbEnviando=false; }
+}
+function juntarMemoria(local,remota){
+  const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
+  const d=local;
+  if(!Array.isArray(d.results))d.results=[];
+  if(!Array.isArray(d.routines))d.routines=[];
+  for(const f of (remota.facts||[])){
+    if(f&&f.fact&&!d.facts.some(x=>k(x.fact)===k(f.fact)))d.facts.push(f);
+  }
+  for(const p of (remota.pending||[])){
+    if(!p||!p.item)continue;
+    const ex=d.pending.find(x=>k(x.item)===k(p.item));
+    if(!ex)d.pending.push(p);
+    else if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
+  }
+  for(const r of (remota.results||[])){
+    if(r&&r.item&&r.result&&!d.results.some(x=>k(x.item)===k(r.item)&&String(x.result||'').slice(0,120)===String(r.result).slice(0,120)))d.results.push(r);
+  }
+  for(const r of (remota.routines||[])){
+    if(r&&r.hora&&r.item&&!d.routines.some(x=>chaveRotina(x)===chaveRotina(r)))d.routines.push(r);
+  }
+  d.versaoMemoria=Math.max(d.versaoMemoria||0,remota.versaoMemoria||0);
+  return d;
+}
+export async function sincronizarBancoRemoto(){
+  if(!bancoConfigurado())return bancoRemotoStatus();
+  try{
+    const r=await fetch(DB_URL+'/get/jarves-memoria',{
+      headers:{Authorization:'Bearer '+DB_TOKEN},signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    _dbUltimaLeitura=new Date().toISOString(); _dbUltimoErro='';
+    let remota=null;
+    if(j&&j.result){ try{ remota=JSON.parse(j.result); }catch(e){ remota=null; } }
+    if(remota&&Array.isArray(remota.facts))save(juntarMemoria(load(),remota));
+    else agendarEnvioRemoto(load());
+  }catch(e){ _dbUltimoErro=String((e&&e.message)||e).slice(0,120); }
+  return bancoRemotoStatus();
+}
