@@ -1,6 +1,8 @@
 package com.jarves.ia;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.net.DhcpInfo;
 import android.net.wifi.WifiManager;
 import android.webkit.JavascriptInterface;
@@ -56,6 +58,29 @@ public class PonteCasa {
             }
         }).start();
         return "iniciando";
+    }
+
+    // v129: abrir app oficial da casa (Mibo Smart / Google Home) instalado.
+    // So abre o app; login/senha/QR sao do Senhor Chefe la dentro.
+    // Retorna "ok" se abriu, "nao-instalado" se nao achou (abre a loja).
+    @JavascriptInterface
+    public String abrirApp(String pacote) {
+        try {
+            if (pacote == null || !pacote.matches("[A-Za-z0-9_.]+")) return "erro";
+            Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pacote);
+            if (i != null) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                return "ok";
+            }
+            Intent loja = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("market://details?id=" + pacote));
+            loja.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(loja);
+            return "nao-instalado";
+        } catch (Exception e) {
+            return "erro";
+        }
     }
 
     @JavascriptInterface
