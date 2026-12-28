@@ -197,7 +197,7 @@ public class MainActivity extends Activity {
         if (getIntent() != null) comandoPendente = getIntent().getStringExtra("cmd");
         observarRede();
         if (!temInternet()) mostrarAviso("📴 Sem internet, Senhor Chefe. Abro o guardado e reconecto quando voltar.");
-        web.loadUrl("https://jarves-ia.onrender.com/?app=v102&t=" + System.currentTimeMillis());
+        web.loadUrl("https://jarves-ia.onrender.com/?app=v105&t=" + System.currentTimeMillis());
 
         if (Build.VERSION.SDK_INT >= 23) {
             String[] perms = Build.VERSION.SDK_INT >= 33
