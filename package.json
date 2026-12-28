@@ -1,6 +1,6 @@
 {
   "name": "projeto-gemini",
-  "version": "0.116.0",
+  "version": "0.117.0",
   "type": "module",
   "scripts": {
     "start": "node index.js",
