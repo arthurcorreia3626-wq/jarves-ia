@@ -153,6 +153,7 @@ public class MainActivity extends Activity {
             ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
         web.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
         web.addJavascriptInterface(new PonteCasa(this), "JarvesCasa");
+        web.addJavascriptInterface(new PonteSeguranca(this), "JarvesSeguranca");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest req) {
                 // v98: microfone/camera so pra origem da Jarves, nunca pra outro site

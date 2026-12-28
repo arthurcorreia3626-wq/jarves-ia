@@ -88,7 +88,16 @@ public class PonteCasa {
         return comandando ? "rodando" : resultadoComando;
     }
 
+    // v101: mesmo comando local, reutilizado pelo modo seguranca.
+    public static String executarEstatico(String endereco, boolean ligar) {
+        return executarInterno(endereco, ligar);
+    }
+
     private String executar(String endereco, boolean ligar) {
+        return executarInterno(endereco, ligar);
+    }
+
+    private static String executarInterno(String endereco, boolean ligar) {
         String host = endereco == null ? "" : endereco.trim();
         if (!host.matches("[A-Za-z0-9.\\-:]+")) return "sem-confirmacao";
         String[] rotas = {

@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,6 +33,16 @@ import java.util.Locale;
 // o comando falado em seguida (ou na mesma frase: "Jarves, que horas sao").
 public class EscutaService extends Service implements RecognitionListener {
     public static final String ACAO_PARAR = "com.jarves.ia.PARAR_ESCUTA";
+    // v101 modo seguranca (codigo do Manus revisado/adaptado): palavra-chave
+    // configuravel pelo dono, escuta local no MESMO servico da palavra
+    // "Jarves", notificacao visivel com Desligar. Ao ouvir: vibra, avisa,
+    // registra o horario, faz so acoes autorizadas (aparelho permitido) e
+    // abre a tela de emergencia com botao Ligar 190 — SEM ligacao automatica.
+    public static final String ACAO_SEGURANCA_LIGAR = "com.jarves.ia.SEGURANCA_LIGAR";
+    public static final String ACAO_SEGURANCA_DESLIGAR = "com.jarves.ia.SEGURANCA_DESLIGAR";
+    public static final String ACAO_DESPROTEGER = "com.jarves.ia.DESPROTEGER";
+    private long ultimoAlertaSeguranca = 0L;
+    private int falhasSeguidas = 0;
     private SpeechRecognizer reconhecedor;
     private TextToSpeech voz;
     private Handler handler;
@@ -64,6 +76,16 @@ public class EscutaService extends Service implements RecognitionListener {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACAO_DESPROTEGER.equals(intent.getAction())) {
+            desproteger();
+            return START_STICKY;
+        }
+        if (intent != null && (ACAO_SEGURANCA_LIGAR.equals(intent.getAction())
+                || ACAO_SEGURANCA_DESLIGAR.equals(intent.getAction()))) {
+            atualizarNotificacao();
+            if (!parado && !falando) handler.postDelayed(ouvir, 300);
+            return START_STICKY;
+        }
         if (intent != null && ACAO_PARAR.equals(intent.getAction())) {
             parado = true;
             stopForeground(true);
@@ -82,6 +104,7 @@ public class EscutaService extends Service implements RecognitionListener {
                 i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
                 i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                 i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                i.putExtra("android.speech.extra.PREFER_OFFLINE", true);
                 i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 900);
                 i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 700);
                 i.putExtra("android.speech.extra.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 400);
@@ -97,8 +120,155 @@ public class EscutaService extends Service implements RecognitionListener {
         return n.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
     }
 
+    private SharedPreferences prefsSeguranca() {
+        return getSharedPreferences("jarves-seguranca", MODE_PRIVATE);
+    }
+
+    private boolean segurancaAtiva() {
+        return prefsSeguranca().getBoolean("ativa", false);
+    }
+
+    private String palavraSeguranca() {
+        String p = prefsSeguranca().getString("palavra", "proteja o celeiro");
+        return (p == null || p.trim().length() < 3) ? "proteja o celeiro" : p.trim();
+    }
+
+    // Variantes comuns do reconhecimento pra palavra padrao; palavra trocada
+    // pelo dono vale do jeito que ele escreveu (normalizada, sem acento).
+    private boolean contemPalavraChave(String falaNorm) {
+        if (!segurancaAtiva()) return false;
+        String palavra = normalizar(palavraSeguranca());
+        if (falaNorm.contains(palavra)) return true;
+        if (palavra.equals("proteja o celeiro")) {
+            return falaNorm.contains("protege o celeiro")
+                    || falaNorm.contains("proteger o celeiro")
+                    || falaNorm.contains("proteja celeiro");
+        }
+        return false;
+    }
+
+    private void ativarProtecao() {
+        long agora = System.currentTimeMillis();
+        if (agora - ultimoAlertaSeguranca < 10000L) {
+            handler.postDelayed(ouvir, 500);
+            return;
+        }
+        ultimoAlertaSeguranca = agora;
+        aguardandoComando = false;
+        SharedPreferences p = prefsSeguranca();
+        String hora = new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss",
+                new Locale("pt", "BR")).format(new java.util.Date(agora));
+        String historico = p.getString("historico", "");
+        String[] linhas = historico.isEmpty() ? new String[0] : historico.split("\n");
+        StringBuilder novo = new StringBuilder(hora + " — palavra-chave ouvida");
+        for (int i = 0; i < linhas.length && i < 19; i++) novo.append("\n").append(linhas[i]);
+        p.edit().putBoolean("protecao", true).putLong("ultimo", agora)
+                .putString("historico", novo.toString()).apply();
+        vibrarPadrao();
+        notificacaoProtecao(agora);
+        executarAcoesAutorizadas();
+        try {
+            Intent tela = new Intent(this, EmergenciaActivity.class);
+            tela.putExtra("palavra", palavraSeguranca());
+            tela.putExtra("quando", agora);
+            tela.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(tela);
+        } catch (Exception ignored) { }
+        falar("Modo segurança ativado, Senhor Chefe. Tela de emergência aberta. "
+                + "Toca em Ligar 190 se precisar da polícia.");
+    }
+
+    private void desproteger() {
+        prefsSeguranca().edit().putBoolean("protecao", false).apply();
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(101);
+        falar("Proteção desligada, Senhor Chefe.");
+    }
+
+    // So aparelhos que o dono autorizou na pagina (ja permitidos la):
+    // acoes = [{"nome":"luz da sala","endereco":"192.168.0.20","acao":"ligar"}]
+    private void executarAcoesAutorizadas() {
+        final String bruto = prefsSeguranca().getString("acoes", "[]");
+        if (bruto == null || bruto.length() < 10) return;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray(bruto);
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        String endereco = o.optString("endereco", "");
+                        boolean ligar = !"desligar".equals(o.optString("acao", "ligar"));
+                        if (!endereco.isEmpty()) PonteCasa.executarEstatico(endereco, ligar);
+                    }
+                } catch (Exception ignored) { }
+            }
+        }).start();
+    }
+
+    private void vibrarPadrao() {
+        try {
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v != null) {
+                if (Build.VERSION.SDK_INT >= 26)
+                    v.vibrate(VibrationEffect.createWaveform(
+                            new long[]{0, 300, 150, 300, 150, 500}, -1));
+                else v.vibrate(new long[]{0, 300, 150, 300, 150, 500}, -1);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void notificacaoProtecao(long quando) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel canal = new NotificationChannel(
+                    "alertas", "Alertas de segurança da Jarves",
+                    NotificationManager.IMPORTANCE_HIGH);
+            canal.setDescription("Modo segurança da casa ativado pela palavra-chave");
+            NotificationManager nm0 = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm0 != null) nm0.createNotificationChannel(canal);
+        }
+        Intent discar = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:190"));
+        PendingIntent piDiscar = PendingIntent.getActivity(this, 20, discar,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent desproteger = new Intent(this, EscutaService.class);
+        desproteger.setAction(ACAO_DESPROTEGER);
+        PendingIntent piDesproteger = PendingIntent.getService(this, 21, desproteger,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent abrir = new Intent(this, EmergenciaActivity.class);
+        abrir.putExtra("palavra", palavraSeguranca());
+        abrir.putExtra("quando", quando);
+        PendingIntent piAbrir = PendingIntent.getActivity(this, 22, abrir,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, "alertas")
+                : new Notification.Builder(this);
+        Notification n = b.setContentTitle("🛡️ Modo segurança ativado")
+                .setContentText("Ouvi a palavra-chave. Toca pra abrir a tela de emergência.")
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentIntent(piAbrir)
+                .addAction(android.R.drawable.ic_menu_call, "Ligar 190", piDiscar)
+                .addAction(android.R.drawable.ic_menu_close_clear_cancel,
+                        "Desligar proteção", piDesproteger)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .build();
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(101, n);
+    }
+
+    private void atualizarNotificacao() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(1, notificacao());
+        } catch (Exception ignored) { }
+    }
+
     private void tratarFala(String falaOriginal) {
         String fala = normalizar(falaOriginal);
+        // Palavra-chave de seguranca ganha de tudo (so resultado FINAL,
+        // nunca parcial: parcial dispara falso alarme facil).
+        if (contemPalavraChave(fala)) { ativarProtecao(); return; }
         if (aguardandoComando) {
             aguardandoComando = false;
             if (!fala.isEmpty()) executar(falaOriginal.trim());
@@ -181,8 +351,12 @@ public class EscutaService extends Service implements RecognitionListener {
     }
 
     public void onResults(Bundle results) {
+        falhasSeguidas = 0;
         ArrayList<String> lista = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (lista != null && !lista.isEmpty()) {
+            for (String alt : lista) {
+                if (contemPalavraChave(normalizar(alt))) { ativarProtecao(); return; }
+            }
             String escolhida = lista.get(0);
             for (String alt : lista) {
                 String n = normalizar(alt);
@@ -195,12 +369,22 @@ public class EscutaService extends Service implements RecognitionListener {
 
     public void onError(int error) {
         if (parado) return;
-        long espera = (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
-                || error == SpeechRecognizer.ERROR_CLIENT) ? 1200 : 500;
+        long espera;
+        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                || error == SpeechRecognizer.ERROR_CLIENT) {
+            espera = 2000;
+        } else if (error == SpeechRecognizer.ERROR_NO_MATCH
+                || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+            espera = 400;
+        } else {
+            falhasSeguidas++;
+            int expoente = Math.min(falhasSeguidas, 5);
+            espera = Math.min(30000L, 1000L * (1L << expoente));
+        }
         handler.postDelayed(ouvir, espera);
     }
 
-    public void onReadyForSpeech(Bundle params) { }
+    public void onReadyForSpeech(Bundle params) { falhasSeguidas = 0; }
     public void onBeginningOfSpeech() { }
     public void onRmsChanged(float rmsdB) { }
     public void onBufferReceived(byte[] buffer) { }
@@ -240,8 +424,11 @@ public class EscutaService extends Service implements RecognitionListener {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, "escuta")
                 : new Notification.Builder(this);
-        return b.setContentTitle("Jarves escutando")
-                .setContentText("Fala “Jarves” que eu acordo, Senhor Chefe.")
+        return b.setContentTitle(segurancaAtiva()
+                        ? "Jarves escutando + modo segurança" : "Jarves escutando")
+                .setContentText(segurancaAtiva()
+                        ? "Escuta local ligada: palavra “Jarves” e tua palavra-chave de segurança. Nada é gravado nem enviado."
+                        : "Fala “Jarves” que eu acordo, Senhor Chefe.")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentIntent(piAbrir)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Desligar escuta", piParar)
