@@ -78,8 +78,8 @@ app.get('/icon-192.png',(req,res)=>res.type('image/png').send(iconePng(192)));
 app.get('/icon-512.png',(req,res)=>res.type('image/png').send(iconePng(512)));
 app.get('/manifest.json',(req,res)=>res.json({name:'Jarves — Minha IA',short_name:'Jarves',start_url:'/',display:'standalone',background_color:'#0b1220',theme_color:'#111827',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'},{src:'/icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}],id:'/',lang:'pt-BR',description:'Jarves, a IA do Senhor Chefe'}));
 app.get('/icon.svg',(req,res)=>res.type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#111827"/><text x="50" y="68" font-size="54" text-anchor="middle">J</text></svg>'));
-app.get('/sw.js',(req,res)=>res.type('application/javascript').send("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='jarves-v103').map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('install',e=>e.waitUntil(caches.open('jarves-v103').then(c=>c.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});"));
-app.get('/', (req,res)=>res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><title>Jarves — Minha IA</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#f9fafb;height:100dvh;display:flex;flex-direction:column}header{padding:16px;background:#111827}header small{display:block;color:#9ca3af}#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.45;white-space:pre-wrap}.eu{align-self:flex-end;background:#2563eb}.ia{align-self:flex-start;background:#1f2937}form{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#111827}#text{flex:1 1 100%;order:-1;border:1px solid #374151;background:#0b1220;color:#fff;border-radius:999px;padding:14px;font-size:16px}button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#22c55e;font-weight:700}#install{display:none;margin:10px 16px 0;padding:12px;background:#14532d;color:#fff}#bolha{position:fixed;right:16px;bottom:92px;width:58px;height:58px;border-radius:50%;background:#2563eb;color:#fff;font-size:26px;box-shadow:0 6px 20px #0008;z-index:9;transition:all .35s}#bolha.escutando{background:#0891b2;box-shadow:0 0 0 6px #22d3ee55,0 0 28px #22d3ee;animation:pulso 1.6s infinite}#bolha.ativa{width:150px;height:150px;font-size:64px;background:radial-gradient(circle,#38bdf8,#1d4ed8);box-shadow:0 0 0 10px #38bdf855,0 0 60px #38bdf8}@keyframes pulso{50%{box-shadow:0 0 0 12px #22d3ee33,0 0 36px #22d3ee}}#escutaBar{display:none;margin:10px 16px 0;padding:12px;border-radius:14px;background:#164e63;color:#ecfeff;position:relative;z-index:2}#escutaBar button{background:#f87171;color:#fff;margin-left:8px}#arq{display:none!important}#atalhos{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0b1220}#atalhos button{flex:0 0 auto;background:#1f2937;color:#f9fafb;font-weight:600}body{background:radial-gradient(circle at 50% 30%,#0a2a4a,#020617 70%)}h1{color:#38bdf8;text-shadow:0 0 18px #0ea5e9}.msg{border:1px solid #0ea5e955;box-shadow:0 0 14px #0ea5e933;background-color:rgba(31,41,55,.88)}.eu{background-color:rgba(37,99,235,.92)}#holo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.6}header,#chat,#atalhos,form,#install{position:relative;z-index:1}header,form{background:rgba(17,24,39,.9)}#atalhos{background:rgba(11,18,32,.75)}header{padding:8px 14px;background:rgba(2,12,27,.55);backdrop-filter:blur(4px)}header small{font-size:11px}#palco{position:fixed;top:64px;left:12px;z-index:2;pointer-events:none;max-width:70vw}#palcoTitulo{color:#7dd3fc;font-weight:700;text-shadow:0 0 14px #0ea5e9;font-size:15px}#etapas{margin-top:5px;display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;max-width:92vw}.etapa{color:#bae6fd;background:rgba(8,47,73,.55);border:1px solid #0ea5e966;border-radius:999px;padding:2px 7px;font-size:10px;width:fit-content;opacity:0;transform:translateX(-8px);transition:all .4s}.etapa.on{opacity:1;transform:none}.etapa.feita{color:#052e16;background:#22d3ee;border-color:#22d3ee;font-weight:700}#telinha{position:fixed;left:8px;bottom:128px;z-index:3;width:min(50vw,290px);background:rgba(2,12,27,.72);border:1px solid #0ea5e988;border-radius:16px;box-shadow:0 0 24px #0ea5e944;backdrop-filter:blur(6px);overflow:hidden}#telinhaTop{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;color:#7dd3fc;font-size:12px;font-weight:700;background:rgba(8,47,73,.6)}#telinhaBtn{background:#164e63;color:#ecfeff;min-height:28px;padding:2px 12px;font-size:14px}#chat{flex:none;height:21dvh;max-height:210px;padding:8px;gap:6px}#telinha.min #chat{display:none}#telinha.grande{width:min(92vw,520px)}#telinha.grande #chat{height:62dvh;max-height:none}.msg{max-width:94%;padding:7px 10px;font-size:13.5px;border-radius:13px}#atalhos{position:fixed;left:0;right:0;bottom:76px;z-index:2;padding:6px 10px;background:transparent}#atalhos button{background:rgba(8,47,73,.72);border:1px solid #0ea5e955;font-size:12px;min-height:34px;padding:5px 11px}form{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(2,12,27,.78);backdrop-filter:blur(6px);flex-wrap:nowrap;align-items:center}#text{flex:1 1 auto;order:0;padding:11px 14px;min-width:0}form button{min-height:42px;padding:8px 12px}#mic{flex:0 0 auto}#enviar{flex:0 0 auto}#bolha{bottom:190px;right:12px;width:52px;height:52px}#holo{opacity:.95}@media(max-width:480px){#foto,#tela,#alarmeBtn{display:none}#telinha{bottom:124px}}</style></head><body><canvas id="holo"></canvas><header><b>⚙️ Jarves — Minha IA</b><small>Casa no Wi-Fi com permissão por aparelho + assistente padrão + alarme com app fechado + voz de mordomo · só grátis + rotinas automáticas todo dia · ligar/desligar aparelho permitido pelo app · comandos v107 · holograma detalhado · painel da casa · áudio rápido · Groq grátis opcional pra resposta ligeira</small></header><button id="install">Instalar no celular</button><div id="escutaBar">🎙️ <b>Escuta ligada</b> — microfone aberto enquanto a Jarves estiver aberta. Fala <b>“Jarves”</b> que eu acordo.<button type="button" id="escutaOff">Desligar escuta</button></div><div id="palco"><div id="estadoAudio" style="color:#a5f3fc;background:rgba(8,47,73,.65);border:1px solid #22d3ee88;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;width:fit-content;margin-bottom:6px">⚙️ Pronta, Senhor Chefe</div><div id="palcoTitulo">🧊 Palco da Jarves — manda “criar” alguma coisa</div><div id="etapas"></div></div><div id="telinha"><div id="telinhaTop"><span>💬 Conversa</span><span><button type="button" id="telinhaGrande" title="Expandir">⛶</button> <button type="button" id="telinhaBtn" title="Minimizar">–</button></span></div><main id="chat"><div class="msg ia">Fala, Senhor Chefe. Sou tua IA. Manda tua pergunta ou toca num atalho aqui embaixo. Fala “ajuda” que eu mostro tudo que sei fazer.</div></main></div><nav id="atalhos"><button type="button" data-cmd="ajuda">❓ Ajuda</button><button type="button" data-cmd="meu dia">☀️ Meu dia</button><button type="button" data-cmd="minhas 3 ações de hoje">🎯 3 ações de hoje</button><button type="button" data-cmd="que horas são">🕐 Que horas</button><button type="button" data-cmd="meus alarmes">⏰ Meus alarmes</button><button type="button" data-cmd="minhas tarefas">📋 Minhas tarefas</button><button type="button" data-cmd="resultados">✅ Resultados</button><button type="button" data-cmd="o que tu lembra">🧠 Minha memória</button><button type="button" data-cmd="abrir youtube">▶️ YouTube</button><button type="button" data-cmd="meu instagram">📸 Meu Instagram</button><button type="button" data-cmd="minha loja">🛍️ Minha loja</button><button type="button" data-cmd="minha lista">🛒 Lista</button><button type="button" data-cmd="meu saldo">💰 Dinheiro</button><button type="button" data-cmd="calcula 20% de 150">🧮 Conta</button><button type="button" data-cmd="voz">🔊 Voz</button><button type="button" data-cmd="meus compromissos">📅 Agenda</button><button type="button" data-cmd="minhas notas">📝 Notas</button><button type="button" data-cmd="meu backup">💾 Backup</button><button type="button" data-cmd="restaurar backup">♻️ Restaurar</button><button type="button" data-cmd="minha conversa">💬 Conversa</button><button type="button" data-cmd="foco 25 minutos">🎯 Foco 25min</button><button type="button" data-cmd="converte 5 km em milhas">🔁 Conversor</button><button type="button" data-cmd="gera senha">🔐 Senha forte</button><button type="button" data-cmd="anúncio fone bluetooth sem fio 49,90">📣 Anúncio</button><button type="button" data-cmd="roteiro fone bluetooth sem fio 49,90">🎬 Roteiro vídeo</button><button type="button" data-cmd="lucro compro 30 vendo 50">📈 Lucro</button><button type="button" data-cmd="desconto 20% de 150">🏷️ Desconto</button><button type="button" data-cmd="meta 1000 comissão 5">🏆 Meta vendas</button><button type="button" data-cmd="plano de posts">🗓️ Plano posts</button><button type="button" data-cmd="legenda fone bluetooth 49,90">✍️ Legenda</button><button type="button" data-cmd="resposta preço fone bluetooth 49,90">💬 Resposta</button><button type="button" data-cmd="titulo fone bluetooth sem fio 49,90">🔎 Título</button><button type="button" data-cmd="bio achadinhos pra casa">🪪 Bio loja</button><button type="button" data-cmd="descrição youtube fone bluetooth sem fio 49,90">▶️ Descrição YT</button><button type="button" data-cmd="gancho fone bluetooth sem fio 49,90">🎣 Gancho vídeo</button><button type="button" data-cmd="stories fone bluetooth sem fio 49,90">📱 Stories</button><button type="button" data-cmd="minha semana">📊 Semana</button><button type="button" data-cmd="quem te criou">👑 Meu criador</button><button type="button" data-cmd="compara 500g 12,90 com 1kg 22,90">⚖️ Comparar preço</button><button type="button" data-cmd="minhas lojas">🏬 Minhas lojas</button><button type="button" data-cmd="pacote pros manos">📦 Pros manos</button><button type="button" data-cmd="montagem 3d">🧊 Holograma 3D</button><button type="button" data-cmd="sincroniza memória">🔄 Sincroniza memória</button><button type="button" data-cmd="procura aniversário">🔎 Procura</button><button type="button" data-cmd="status">📟 Status</button><button type="button" data-cmd="orçamento vídeo de divulgação 150; capa do vídeo 50">🧾 Orçamento</button><button type="button" data-cmd="cobrança vídeo de divulgação 150">💸 Cobrança</button><button type="button" data-cmd="proposta edição de vídeo 50 em 2 dias">🤝 Proposta</button><button type="button" data-cmd="entrega vídeo de divulgação">✅ Entrega</button><button type="button" data-cmd="recibo vídeo de divulgação 150 pix">🧾 Recibo</button><button type="button" data-cmd="meus fiados">📒 Fiados</button><button type="button" data-cmd="minhas vendas">💵 Vendas</button><button type="button" data-cmd="minhas contas">📄 Contas</button><button type="button" data-cmd="meus pedidos">📦 Pedidos</button><button type="button" data-cmd="meus clientes">👥 Clientes</button><button type="button" data-cmd="meus links">🔗 Meus links</button><button type="button" data-cmd="taxa vendo 100 taxa 14% frete 20 custo 40">🧮 Taxa anúncio</button><button type="button" data-cmd="meu placar">🏅 Placar</button><button type="button" data-cmd="meu estoque">📦 Estoque</button><button type="button" data-cmd="meu cofrinho">🐷 Cofrinho</button><button type="button" data-cmd="minhas ideias">💡 Ideias</button><button type="button" data-cmd="meus aniversários">🎂 Aniversários</button><button type="button" data-cmd="status whatsapp fone bluetooth sem fio 49,90">📲 Status Whats</button><button type="button" data-cmd="link whatsapp 81999998888 quero o fone bluetooth">🔗 Link Whats</button><button type="button" data-cmd="pix copia e cola loja@exemplo.com 49,90 fone bluetooth">💠 Pix copia e cola</button><button type="button" data-cmd="oferta de 79,90 por 49,90 fone bluetooth sem fio">🔥 Oferta pronta</button><button type="button" data-cmd="cupom fone bluetooth 49,90 desconto 10% codigo CHEFE10 validade 7 dias">🎟️ Cupom pronto</button><button type="button" data-cmd="sorteio fone bluetooth sem fio em 7 dias">🎁 Sorteio pronto</button><button type="button" data-cmd="instalar jarves">📲 Instalar app</button><button type="button" data-cmd="minha fila">📥 Minha fila</button><button type="button" data-cmd="testar voz">🎙️ Testar voz</button><button type="button" data-cmd="voz masculina">🎩 Voz mordomo</button><button type="button" data-cmd="ativar escuta">👂 Ativar escuta</button><button type="button" data-cmd="ler minha tela">🖥️ Ler minha tela</button><button type="button" data-cmd="app android">📱 App Android</button><button type="button" data-cmd="alarme em 1 minuto pra testar">⏰ Alarme 1min</button><button type="button" data-cmd="assistente padrão">🤖 Assistente padrão</button><button type="button" data-cmd="administrar casa">🏠 Administrar casa</button><button type="button" data-cmd="minhas câmeras">📷 Minhas câmeras</button><button type="button" data-cmd="minha casa">🏠 Minha casa</button><button type="button" data-cmd="descobrir aparelhos">🏠 Descobrir aparelhos</button><button type="button" data-cmd="ligar tv">💡 Ligar aparelho</button><button type="button" data-cmd="criar uma moto">🧊 Criar no palco</button><button type="button" data-cmd="pesquisa com fontes fone bluetooth mais vendido hoje">🔎 Pesquisa com fontes</button><button type="button" data-cmd="trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🛠️ Trabalha nisso</button><button type="button" data-cmd="todo dia às 7h trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🔁 Rotina 7h</button><button type="button" data-cmd="minhas rotinas">🔁 Minhas rotinas</button><button type="button" data-cmd="ativar modo segurança">🛡️ Modo segurança</button><button type="button" data-cmd="minhas ias">🤖 Minhas IAs</button><button type="button" data-cmd="atualizar jarves">🔄 Atualizar Jarves</button></nav><button id="bolha" title="Falar com a Jarves">⚙️</button><form id="form"><input id="text" placeholder="Escreve aqui..." autocomplete="off"><button type="button" id="mic" title="Falar">🎤 Áudio</button><button type="button" id="foto" title="Mandar foto">📷</button><input type="file" id="arq" accept="image/*" hidden><button type="button" id="tela" title="Ler minha tela">🖥️</button><button type="button" id="alarmeBtn" title="Alarme">⏰</button><button type="submit" id="enviar">Enviar ➤</button></form><script>iniciarHolo();sincronizarMemoria(true);setTimeout(function(){verificarVersaoNova()},2500);sincronizarRotinas();setTimeout(function(){anunciarResultados()},1200);(function(){const tl=document.getElementById('telinha'),b=document.getElementById('telinhaBtn'),g=document.getElementById('telinhaGrande');if(b)b.onclick=function(){tl.classList.toggle('min');b.textContent=tl.classList.contains('min')?'+':'–'};if(g)g.onclick=function(){tl.classList.remove('min');tl.classList.toggle('grande')};})();const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');function gravarHistorico(t,c){try{if(!t||t==='Pensando...')return;const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');h.push({t:t,c:c,at:Date.now()});localStorage.setItem('jarves-historico',JSON.stringify(h.slice(-100)))}catch(e){}}function add(t,c,guardar){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(guardar!==false)gravarHistorico(t,c);return d}(function(){try{const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');if(h.length){chat.innerHTML='';h.forEach(function(m){add(m.t,m.c==='eu'?'eu':'ia',false)});add('↩️ Voltei, Senhor Chefe — restaurei nossa conversa anterior ('+h.length+' mensagens guardadas neste aparelho). Fala “limpar conversa” pra apagar.','ia',false)}}catch(e){}})();function vozesPtBr(){try{return (speechSynthesis.getVoices()||[]).filter(function(v){return /^pt/i.test(v.lang||'')})}catch(e){return[]}}
+app.get('/sw.js',(req,res)=>res.type('application/javascript').send("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='jarves-v108').map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('install',e=>e.waitUntil(caches.open('jarves-v108').then(c=>c.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});"));
+app.get('/', (req,res)=>res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><title>Jarves — Minha IA</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#f9fafb;height:100dvh;display:flex;flex-direction:column}header{padding:16px;background:#111827}header small{display:block;color:#9ca3af}#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.45;white-space:pre-wrap}.eu{align-self:flex-end;background:#2563eb}.ia{align-self:flex-start;background:#1f2937}form{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#111827}#text{flex:1 1 100%;order:-1;border:1px solid #374151;background:#0b1220;color:#fff;border-radius:999px;padding:14px;font-size:16px}button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#22c55e;font-weight:700}#install{display:none;margin:10px 16px 0;padding:12px;background:#14532d;color:#fff}#bolha{position:fixed;right:16px;bottom:92px;width:58px;height:58px;border-radius:50%;background:#2563eb;color:#fff;font-size:26px;box-shadow:0 6px 20px #0008;z-index:9;transition:all .35s}#bolha.escutando{background:#0891b2;box-shadow:0 0 0 6px #22d3ee55,0 0 28px #22d3ee;animation:pulso 1.6s infinite}#bolha.ativa{width:150px;height:150px;font-size:64px;background:radial-gradient(circle,#38bdf8,#1d4ed8);box-shadow:0 0 0 10px #38bdf855,0 0 60px #38bdf8}@keyframes pulso{50%{box-shadow:0 0 0 12px #22d3ee33,0 0 36px #22d3ee}}#escutaBar{display:none;margin:10px 16px 0;padding:12px;border-radius:14px;background:#164e63;color:#ecfeff;position:relative;z-index:2}#escutaBar button{background:#f87171;color:#fff;margin-left:8px}#arq{display:none!important}#atalhos{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0b1220}#atalhos button{flex:0 0 auto;background:#1f2937;color:#f9fafb;font-weight:600}body{background:radial-gradient(circle at 50% 30%,#0a2a4a,#020617 70%)}h1{color:#38bdf8;text-shadow:0 0 18px #0ea5e9}.msg{border:1px solid #0ea5e955;box-shadow:0 0 14px #0ea5e933;background-color:rgba(31,41,55,.88)}.eu{background-color:rgba(37,99,235,.92)}#holo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.6}header,#chat,#atalhos,form,#install{position:relative;z-index:1}header,form{background:rgba(17,24,39,.9)}#atalhos{background:rgba(11,18,32,.75)}header{padding:8px 14px;background:rgba(2,12,27,.55);backdrop-filter:blur(4px)}header small{font-size:11px}#palco{position:fixed;top:64px;left:12px;z-index:2;pointer-events:none;max-width:70vw}#palcoTitulo{color:#7dd3fc;font-weight:700;text-shadow:0 0 14px #0ea5e9;font-size:15px}#etapas{margin-top:5px;display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;max-width:92vw}.etapa{color:#bae6fd;background:rgba(8,47,73,.55);border:1px solid #0ea5e966;border-radius:999px;padding:2px 7px;font-size:10px;width:fit-content;opacity:0;transform:translateX(-8px);transition:all .4s}.etapa.on{opacity:1;transform:none}.etapa.feita{color:#052e16;background:#22d3ee;border-color:#22d3ee;font-weight:700}#telinha{position:fixed;left:8px;bottom:128px;z-index:3;width:min(50vw,290px);background:rgba(2,12,27,.72);border:1px solid #0ea5e988;border-radius:16px;box-shadow:0 0 24px #0ea5e944;backdrop-filter:blur(6px);overflow:hidden}#telinhaTop{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;color:#7dd3fc;font-size:12px;font-weight:700;background:rgba(8,47,73,.6)}#telinhaBtn{background:#164e63;color:#ecfeff;min-height:28px;padding:2px 12px;font-size:14px}#chat{flex:none;height:21dvh;max-height:210px;padding:8px;gap:6px}#telinha.min #chat{display:none}#telinha.grande{width:min(92vw,520px)}#telinha.grande #chat{height:62dvh;max-height:none}.msg{max-width:94%;padding:7px 10px;font-size:13.5px;border-radius:13px}#atalhos{position:fixed;left:0;right:0;bottom:76px;z-index:2;padding:6px 10px;background:transparent}#atalhos button{background:rgba(8,47,73,.72);border:1px solid #0ea5e955;font-size:12px;min-height:34px;padding:5px 11px}form{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(2,12,27,.78);backdrop-filter:blur(6px);flex-wrap:nowrap;align-items:center}#text{flex:1 1 auto;order:0;padding:11px 14px;min-width:0}form button{min-height:42px;padding:8px 12px}#mic{flex:0 0 auto}#enviar{flex:0 0 auto}#bolha{bottom:190px;right:12px;width:52px;height:52px}#holo{opacity:.95}#holo3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}#rotulos3d{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}.rotulo3d{position:absolute;left:0;top:0;background:rgba(2,18,36,.85);border:1px solid rgba(56,189,248,.85);color:#cdefff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;letter-spacing:.4px;white-space:nowrap;opacity:0;box-shadow:0 0 14px rgba(14,165,233,.45)}.rotulo3d.entrando{border-color:#34d399;color:#a7f3d0}@media(max-width:480px){#foto,#tela,#alarmeBtn{display:none}#telinha{bottom:124px}}</style></head><body><canvas id="holo"></canvas><canvas id="holo3d"></canvas><div id="rotulos3d"></div><header><b>⚙️ Jarves — Minha IA</b><small>Casa no Wi-Fi com permissão por aparelho + assistente padrão + alarme com app fechado + voz de mordomo · só grátis + rotinas automáticas todo dia · ligar/desligar aparelho permitido pelo app · comandos v108 · holograma 3D WebGL · painel da casa · áudio rápido · Groq grátis opcional pra resposta ligeira</small></header><button id="install">Instalar no celular</button><div id="escutaBar">🎙️ <b>Escuta ligada</b> — microfone aberto enquanto a Jarves estiver aberta. Fala <b>“Jarves”</b> que eu acordo.<button type="button" id="escutaOff">Desligar escuta</button></div><div id="palco"><div id="estadoAudio" style="color:#a5f3fc;background:rgba(8,47,73,.65);border:1px solid #22d3ee88;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;width:fit-content;margin-bottom:6px">⚙️ Pronta, Senhor Chefe</div><div id="palcoTitulo">🧊 Palco da Jarves — manda “criar” alguma coisa</div><div id="etapas"></div></div><div id="telinha"><div id="telinhaTop"><span>💬 Conversa</span><span><button type="button" id="telinhaGrande" title="Expandir">⛶</button> <button type="button" id="telinhaBtn" title="Minimizar">–</button></span></div><main id="chat"><div class="msg ia">Fala, Senhor Chefe. Sou tua IA. Manda tua pergunta ou toca num atalho aqui embaixo. Fala “ajuda” que eu mostro tudo que sei fazer.</div></main></div><nav id="atalhos"><button type="button" data-cmd="ajuda">❓ Ajuda</button><button type="button" data-cmd="meu dia">☀️ Meu dia</button><button type="button" data-cmd="minhas 3 ações de hoje">🎯 3 ações de hoje</button><button type="button" data-cmd="que horas são">🕐 Que horas</button><button type="button" data-cmd="meus alarmes">⏰ Meus alarmes</button><button type="button" data-cmd="minhas tarefas">📋 Minhas tarefas</button><button type="button" data-cmd="resultados">✅ Resultados</button><button type="button" data-cmd="o que tu lembra">🧠 Minha memória</button><button type="button" data-cmd="abrir youtube">▶️ YouTube</button><button type="button" data-cmd="meu instagram">📸 Meu Instagram</button><button type="button" data-cmd="minha loja">🛍️ Minha loja</button><button type="button" data-cmd="minha lista">🛒 Lista</button><button type="button" data-cmd="meu saldo">💰 Dinheiro</button><button type="button" data-cmd="calcula 20% de 150">🧮 Conta</button><button type="button" data-cmd="voz">🔊 Voz</button><button type="button" data-cmd="meus compromissos">📅 Agenda</button><button type="button" data-cmd="minhas notas">📝 Notas</button><button type="button" data-cmd="meu backup">💾 Backup</button><button type="button" data-cmd="restaurar backup">♻️ Restaurar</button><button type="button" data-cmd="minha conversa">💬 Conversa</button><button type="button" data-cmd="foco 25 minutos">🎯 Foco 25min</button><button type="button" data-cmd="converte 5 km em milhas">🔁 Conversor</button><button type="button" data-cmd="gera senha">🔐 Senha forte</button><button type="button" data-cmd="anúncio fone bluetooth sem fio 49,90">📣 Anúncio</button><button type="button" data-cmd="roteiro fone bluetooth sem fio 49,90">🎬 Roteiro vídeo</button><button type="button" data-cmd="lucro compro 30 vendo 50">📈 Lucro</button><button type="button" data-cmd="desconto 20% de 150">🏷️ Desconto</button><button type="button" data-cmd="meta 1000 comissão 5">🏆 Meta vendas</button><button type="button" data-cmd="plano de posts">🗓️ Plano posts</button><button type="button" data-cmd="legenda fone bluetooth 49,90">✍️ Legenda</button><button type="button" data-cmd="resposta preço fone bluetooth 49,90">💬 Resposta</button><button type="button" data-cmd="titulo fone bluetooth sem fio 49,90">🔎 Título</button><button type="button" data-cmd="bio achadinhos pra casa">🪪 Bio loja</button><button type="button" data-cmd="descrição youtube fone bluetooth sem fio 49,90">▶️ Descrição YT</button><button type="button" data-cmd="gancho fone bluetooth sem fio 49,90">🎣 Gancho vídeo</button><button type="button" data-cmd="stories fone bluetooth sem fio 49,90">📱 Stories</button><button type="button" data-cmd="minha semana">📊 Semana</button><button type="button" data-cmd="quem te criou">👑 Meu criador</button><button type="button" data-cmd="compara 500g 12,90 com 1kg 22,90">⚖️ Comparar preço</button><button type="button" data-cmd="minhas lojas">🏬 Minhas lojas</button><button type="button" data-cmd="pacote pros manos">📦 Pros manos</button><button type="button" data-cmd="montagem 3d">🧊 Holograma 3D</button><button type="button" data-cmd="sincroniza memória">🔄 Sincroniza memória</button><button type="button" data-cmd="procura aniversário">🔎 Procura</button><button type="button" data-cmd="status">📟 Status</button><button type="button" data-cmd="orçamento vídeo de divulgação 150; capa do vídeo 50">🧾 Orçamento</button><button type="button" data-cmd="cobrança vídeo de divulgação 150">💸 Cobrança</button><button type="button" data-cmd="proposta edição de vídeo 50 em 2 dias">🤝 Proposta</button><button type="button" data-cmd="entrega vídeo de divulgação">✅ Entrega</button><button type="button" data-cmd="recibo vídeo de divulgação 150 pix">🧾 Recibo</button><button type="button" data-cmd="meus fiados">📒 Fiados</button><button type="button" data-cmd="minhas vendas">💵 Vendas</button><button type="button" data-cmd="minhas contas">📄 Contas</button><button type="button" data-cmd="meus pedidos">📦 Pedidos</button><button type="button" data-cmd="meus clientes">👥 Clientes</button><button type="button" data-cmd="meus links">🔗 Meus links</button><button type="button" data-cmd="taxa vendo 100 taxa 14% frete 20 custo 40">🧮 Taxa anúncio</button><button type="button" data-cmd="meu placar">🏅 Placar</button><button type="button" data-cmd="meu estoque">📦 Estoque</button><button type="button" data-cmd="meu cofrinho">🐷 Cofrinho</button><button type="button" data-cmd="minhas ideias">💡 Ideias</button><button type="button" data-cmd="meus aniversários">🎂 Aniversários</button><button type="button" data-cmd="status whatsapp fone bluetooth sem fio 49,90">📲 Status Whats</button><button type="button" data-cmd="link whatsapp 81999998888 quero o fone bluetooth">🔗 Link Whats</button><button type="button" data-cmd="pix copia e cola loja@exemplo.com 49,90 fone bluetooth">💠 Pix copia e cola</button><button type="button" data-cmd="oferta de 79,90 por 49,90 fone bluetooth sem fio">🔥 Oferta pronta</button><button type="button" data-cmd="cupom fone bluetooth 49,90 desconto 10% codigo CHEFE10 validade 7 dias">🎟️ Cupom pronto</button><button type="button" data-cmd="sorteio fone bluetooth sem fio em 7 dias">🎁 Sorteio pronto</button><button type="button" data-cmd="instalar jarves">📲 Instalar app</button><button type="button" data-cmd="minha fila">📥 Minha fila</button><button type="button" data-cmd="testar voz">🎙️ Testar voz</button><button type="button" data-cmd="voz masculina">🎩 Voz mordomo</button><button type="button" data-cmd="ativar escuta">👂 Ativar escuta</button><button type="button" data-cmd="ler minha tela">🖥️ Ler minha tela</button><button type="button" data-cmd="app android">📱 App Android</button><button type="button" data-cmd="alarme em 1 minuto pra testar">⏰ Alarme 1min</button><button type="button" data-cmd="assistente padrão">🤖 Assistente padrão</button><button type="button" data-cmd="administrar casa">🏠 Administrar casa</button><button type="button" data-cmd="minhas câmeras">📷 Minhas câmeras</button><button type="button" data-cmd="minha casa">🏠 Minha casa</button><button type="button" data-cmd="descobrir aparelhos">🏠 Descobrir aparelhos</button><button type="button" data-cmd="ligar tv">💡 Ligar aparelho</button><button type="button" data-cmd="criar uma moto">🧊 Criar no palco</button><button type="button" data-cmd="pesquisa com fontes fone bluetooth mais vendido hoje">🔎 Pesquisa com fontes</button><button type="button" data-cmd="trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🛠️ Trabalha nisso</button><button type="button" data-cmd="todo dia às 7h trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🔁 Rotina 7h</button><button type="button" data-cmd="minhas rotinas">🔁 Minhas rotinas</button><button type="button" data-cmd="ativar modo segurança">🛡️ Modo segurança</button><button type="button" data-cmd="minhas ias">🤖 Minhas IAs</button><button type="button" data-cmd="atualizar jarves">🔄 Atualizar Jarves</button></nav><button id="bolha" title="Falar com a Jarves">⚙️</button><form id="form"><input id="text" placeholder="Escreve aqui..." autocomplete="off"><button type="button" id="mic" title="Falar">🎤 Áudio</button><button type="button" id="foto" title="Mandar foto">📷</button><input type="file" id="arq" accept="image/*" hidden><button type="button" id="tela" title="Ler minha tela">🖥️</button><button type="button" id="alarmeBtn" title="Alarme">⏰</button><button type="submit" id="enviar">Enviar ➤</button></form><script>iniciarHolo();sincronizarMemoria(true);setTimeout(function(){verificarVersaoNova()},2500);sincronizarRotinas();setTimeout(function(){anunciarResultados()},1200);(function(){const tl=document.getElementById('telinha'),b=document.getElementById('telinhaBtn'),g=document.getElementById('telinhaGrande');if(b)b.onclick=function(){tl.classList.toggle('min');b.textContent=tl.classList.contains('min')?'+':'–'};if(g)g.onclick=function(){tl.classList.remove('min');tl.classList.toggle('grande')};})();const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');function gravarHistorico(t,c){try{if(!t||t==='Pensando...')return;const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');h.push({t:t,c:c,at:Date.now()});localStorage.setItem('jarves-historico',JSON.stringify(h.slice(-100)))}catch(e){}}function add(t,c,guardar){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(guardar!==false)gravarHistorico(t,c);return d}(function(){try{const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');if(h.length){chat.innerHTML='';h.forEach(function(m){add(m.t,m.c==='eu'?'eu':'ia',false)});add('↩️ Voltei, Senhor Chefe — restaurei nossa conversa anterior ('+h.length+' mensagens guardadas neste aparelho). Fala “limpar conversa” pra apagar.','ia',false)}}catch(e){}})();function vozesPtBr(){try{return (speechSynthesis.getVoices()||[]).filter(function(v){return /^pt/i.test(v.lang||'')})}catch(e){return[]}}
 function generoVoz(v){const n=((v.name||'')+' '+(v.voiceURI||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(/(^|[^a-z])(male|masculin[oa]|homem)([^a-z]|$)/.test(n))return 'masculina';if(/(^|[^a-z])(female|feminin[oa]|mulher)([^a-z]|$)/.test(n))return 'feminina';if(/(wavenet|neural2|standard|studio)-[bd]([^a-z]|$)/.test(n))return 'masculina';if(/(wavenet|neural2|standard|studio)-[ac]([^a-z]|$)/.test(n))return 'feminina';if(/antonio|donato|fabio|humberto|julio|nicolau|valerio|felipe|rafael|daniel|ricardo|bruno|carlos|paulo|lucas|thiago|gabriel|miguel|pedro|joao|marcos|andre|fernando|rodrigo|diego|leandro|vinicius|eduardo|gustavo|henrique|alexandre|roberto|sergio|jorge|luiz|francisco|manuel|duarte|cristiano/.test(n))return 'masculina';if(/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|luciana|camila|vitoria|fernanda|maria|julia|beatriz|larissa|amanda|patricia|aline|carla|renata|tatiane|vanessa|priscila|debora|raquel|simone|adriana|cristina|fabiana|mariana|gabriela|natalia|ines|joana|marta|rita|sofia|helena|alice|laura|clara/.test(n))return 'feminina';return ''}
 function pontosVoz(v){const n=((v.name||'')+' '+(v.voiceURI||'')).toLowerCase();let p=0;const lang=(v.lang||'').toLowerCase().replace('_','-');if(lang==='pt-br')p+=50;else if(lang.indexOf('pt')===0)p+=25;const g=generoVoz(v);if(g==='masculina')p+=600;else if(g==='feminina')p-=600;if(/natural|neural/.test(n))p+=60;if(/google/.test(n))p+=40;if(/microsoft/.test(n))p+=35;if(/premium|enhanced|wavenet|studio/.test(n))p+=30;if(v.localService===false)p+=10;if(/espeak|robot|compact|eloquence/.test(n))p-=80;return p}
 function vozesOrdenadas(){return vozesPtBr().slice().sort(function(a,b){return pontosVoz(b)-pontosVoz(a)})}
@@ -497,7 +497,7 @@ function mostrarCena(tipo,detalhe){
  if(holoCena&&holoCena.tipo===tipo&&agora-holoCena.inicio<7000){holoCena.detalhe=String(detalhe||holoCena.detalhe||'');return}
  holoLigado=true;holoInicio=agora;
  holoCena={tipo:tipo,titulo:cena.titulo,detalhe:String(detalhe||''),inicio:agora};
- if(tipo!=='criar')holoMontagem=null;
+ if(tipo!=='criar'){holoMontagem=null;esconderMoto3D()}
  try{localStorage.setItem('jarves-holo','on')}catch(e){}
  const tit=document.getElementById('palcoTitulo'),et=document.getElementById('etapas');
  if(tit)tit.textContent=cena.titulo;
@@ -613,16 +613,23 @@ function montarNoPalco(nome){
  try{localStorage.setItem('jarves-holo','on')}catch(e){}
  const tit=document.getElementById('palcoTitulo'),et=document.getElementById('etapas');
  if(tit)tit.textContent='🧊 Montando: '+nome+' — peça por peça';
- if(et){et.innerHTML='';pecas.concat(['✅ Pronto']).forEach(function(n,i){const d=document.createElement('div');d.className='etapa';d.textContent=(i<pecas.length?(i+1)+' · '+n:n);et.appendChild(d);setTimeout(function(){d.classList.add('on')},i*320);setTimeout(function(){d.classList.add('feita')},i*320+300);});}
+ if(et){et.innerHTML='';pecas.concat(['✅ Pronto']).forEach(function(n,i){const d=document.createElement('div');d.className='etapa';d.textContent=(i<pecas.length?(i+1)+' · '+n:n);et.appendChild(d);setTimeout(function(){d.classList.add('on')},i*380);setTimeout(function(){d.classList.add('feita')},i*380+340);});}
  return pecas;
 }
 function desenharCriacao(ctx,cx,cy,esc,t,p){
+ if(/\b(moto|motocicleta|motinha)\b/.test(normCena(holoMontagem.nome))&&desenharMoto3D(Date.now())){
+  const total3d=holoMontagem.pecas.length,atual3d=Math.min(total3d-1,Math.floor(p*total3d));
+  ctx.font='700 14px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(186,230,253,0.95)';
+  ctx.fillText(p<1?'MONTANDO 3D: '+holoMontagem.pecas[atual3d].toUpperCase()+'... '+Math.round(p*100)+'%':holoMontagem.nome.toUpperCase()+' — PRONTO NO PALCO',cx,cy+esc*1.72);
+  return;
+ }
+ esconderMoto3D();
  const u=esc/100,azul='rgba(125,211,252,0.95)',claro='rgba(186,230,253,0.95)',verde='rgba(52,211,153,0.95)',amarelo='rgba(251,191,36,0.95)';
  const nome=normCena(holoMontagem.nome),total=holoMontagem.pecas.length;
  function tem(i){return p>=(i+0.25)/total}
  function cor(i){return p>=(i+1)/total?'rgba(56,189,248,0.98)':verde}
  function voo(i){const q=Math.max(0,Math.min(1,p*total-i));const e=1-q;return [e*e*(i%2?150:-150),-e*e*130]}
- // v107: volume holografico — copia de fundo deslocada (profundidade), linha fina brilhante e preenchimento translucido
+ // v108: volume holografico — copia de fundo deslocada (profundidade), linha fina brilhante e preenchimento translucido
  function linha(x1,y1,x2,y2,i,grossura){const d=voo(i);ctx.lineCap='round';
   ctx.strokeStyle='rgba(2,80,140,0.55)';ctx.lineWidth=(grossura||2.2)*u;ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(cx+(x1+d[0]+5)*u,cy+(y1+d[1]-4)*u);ctx.lineTo(cx+(x2+d[0]+5)*u,cy+(y2+d[1]-4)*u);ctx.stroke();
   ctx.strokeStyle=cor(i);ctx.lineWidth=(grossura||2.2)*u;ctx.shadowColor=cor(i);ctx.shadowBlur=10;ctx.beginPath();ctx.moveTo(cx+(x1+d[0])*u,cy+(y1+d[1])*u);ctx.lineTo(cx+(x2+d[0])*u,cy+(y2+d[1])*u);ctx.stroke();ctx.shadowBlur=0}
@@ -653,7 +660,7 @@ function desenharCriacao(ctx,cx,cy,esc,t,p){
   if(ax!==undefined){ctx.strokeStyle='rgba(125,211,252,0.55)';ctx.lineWidth=1;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(rx,ry+4);ctx.lineTo(cx+ax*u,cy+ay*u);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(cx+ax*u,cy+ay*u,3,0,Math.PI*2);ctx.fillStyle=claro;ctx.fill()}
   ctx.font='700 11px system-ui';ctx.textAlign='center';const w=((ctx.measureText(s)||{}).width||64)+16;ctx.fillStyle='rgba(2,12,27,0.82)';ctx.fillRect(rx-w/2,ry-14,w,19);ctx.strokeStyle=p>=(i+1)/total?'rgba(56,189,248,0.9)':verde;ctx.lineWidth=1;ctx.strokeRect(rx-w/2,ry-14,w,19);ctx.fillStyle=p>=(i+1)/total?claro:verde;ctx.fillText(s,rx,ry)}
  if(/\\b(moto|motocicleta|motinha)\\b/.test(nome)){
-  // v107: moto holografica detalhada, peca por peca, com volume
+  // v108: moto holografica detalhada, peca por peca, com volume
   const girando=p>=1?t*0.9:0;
   function roda(wx,i){
    circ(wx,58,43,i);circ(wx,58,35,i);circ(wx,58,26,i);circ(wx,58,15,i);circ(wx,58,6,i,true);
@@ -891,6 +898,426 @@ function desenharCriacao(ctx,cx,cy,esc,t,p){
  ctx.font='700 14px system-ui';ctx.textAlign='center';ctx.fillStyle=claro;
  ctx.fillText(p<1?'MONTANDO: '+holoMontagem.pecas[atual].toUpperCase()+'... '+Math.round(p*100)+'%':holoMontagem.nome.toUpperCase()+' — PRONTO NO PALCO',cx,cy+esc*1.72);
 }
+// ===== v108: holograma 3D de verdade (WebGL proprio, sem CDN, leve) =====
+// Moto procedural com formas reais: tanque esculpido por perfil, mola
+// helicoidal volta a volta, pneu volumoso, motor em bloco, tubo de escape.
+// Se WebGL falhar, cai pro desenho 2D que ja existia (fallback).
+function gerarMoto3D(){
+ const partes=[];for(let i=0;i<8;i++)partes.push({pos:[],nor:[],cor:[],idx:[],linhas:[]});
+ function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+ function soma(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+ function esc(a,s){return [a[0]*s,a[1]*s,a[2]*s]}
+ function cruz(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+ function norm(a){const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]}
+ function base(dir){const d=norm(dir);const ref=Math.abs(d[1])>0.9?[1,0,0]:[0,1,0];const u=norm(cruz(ref,d));const v=cruz(d,u);return [u,v,d]}
+ function vert(P,p,n,c){P.pos.push(p[0],p[1],p[2]);P.nor.push(n[0],n[1],n[2]);P.cor.push(c);return P.pos.length/3-1}
+ function quad(P,a,b,c,d,na,nb,nc,nd,cor){const i0=vert(P,a,na,cor),i1=vert(P,b,nb,cor),i2=vert(P,c,nc,cor),i3=vert(P,d,nd,cor);P.idx.push(i0,i1,i2,i0,i2,i3)}
+ function linha(P,a,b){P.linhas.push(a[0],a[1],a[2],b[0],b[1],b[2])}
+ // tubo entre dois pontos (quadro, garfo, guidao, raios...)
+ function tubo(pi,a,b,r,cor,seg){
+  const P=partes[pi];seg=seg||10;const bs=base(sub(b,a)),u=bs[0],v=bs[1];
+  let ant=null,antN=null;
+  for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const n=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+   const pa=soma(a,esc(n,r)),pb=soma(b,esc(n,r));
+   if(ant){quad(P,ant[0],pa,pb,ant[1],antN,n,n,antN,cor);
+    if(i%2===0)linha(P,pa,pb);}
+   ant=[pa,pb];antN=n;}
+  linha(P,a,b);
+ }
+ // tubo curvo por pontos de controle (escape, guidao, corrente)
+ function tuboCurvo(pi,pts,r,cor,seg,fechar){
+  const P=partes[pi];seg=seg||8;
+  function catmull(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t;return [0,1,2].map(function(k){return 0.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)})}
+  const caminho=[];const n=pts.length;
+  const total=fechar?n:n-1;
+  for(let s=0;s<total;s++){
+   const p1=pts[s%n],p2=pts[(s+1)%n];
+   const p0=fechar?pts[(s-1+n)%n]:pts[Math.max(0,s-1)];
+   const p3=fechar?pts[(s+2)%n]:pts[Math.min(n-1,s+2)];
+   const passos=7;
+   for(let i=0;i<passos;i++)caminho.push(catmull(p0,p1,p2,p3,i/passos));
+  }
+  if(!fechar)caminho.push(pts[n-1]);
+  const m=caminho.length;let ant=null,antN=null;
+  for(let i=0;i<(fechar?m+1:m);i++){
+   const c=caminho[i%m];
+   const prox=caminho[(i+1)%m],antes=caminho[(i-1+m)%m];
+   const dir=fechar||i<m-1?sub(prox,c):sub(c,antes);
+   const bs=base(dir),u=bs[0],v=bs[1];
+   const anel=[],normais=[];
+   for(let j=0;j<=seg;j++){const t=j/seg*Math.PI*2;const nn=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));anel.push(soma(c,esc(nn,r)));normais.push(nn)}
+   if(ant){for(let j=0;j<seg;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%3===0)for(let j=0;j<seg;j+=2)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;
+  }
+ }
+ // toro no plano XY (pneu, aro) eixo Z
+ function toro(pi,c,R,r,cor,segA,segB){
+  const P=partes[pi];segA=segA||36;segB=segB||14;let ant=null,antN=null;
+  for(let i=0;i<=segA;i++){const a=i/segA*Math.PI*2;const centro=[c[0]+Math.cos(a)*R,c[1]+Math.sin(a)*R,c[2]];
+   const anel=[],normais=[];
+   for(let j=0;j<=segB;j++){const b=j/segB*Math.PI*2;
+    const n=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];
+    anel.push(soma(centro,esc(n,r)));normais.push(n);}
+   if(ant){for(let j=0;j<segB;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%3===0)for(let j=0;j<segB;j+=2)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;}
+ }
+ // esfera escalada (tanque auxiliar, espelho, carter)
+ function esfera(pi,c,rx,ry,rz,cor,segA,segB){
+  const P=partes[pi];segA=segA||20;segB=segB||14;let ant=null,antN=null;
+  for(let i=0;i<=segA;i++){const a=i/segA*Math.PI;const anel=[],normais=[];
+   for(let j=0;j<=segB;j++){const b=j/segB*Math.PI*2;
+    const p=[c[0]+Math.sin(a)*Math.cos(b)*rx,c[1]+Math.cos(a)*ry,c[2]+Math.sin(a)*Math.sin(b)*rz];
+    const n=norm([Math.sin(a)*Math.cos(b)/rx,Math.cos(a)/ry,Math.sin(a)*Math.sin(b)/rz]);
+    anel.push(p);normais.push(n);}
+   if(ant){for(let j=0;j<segB;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%2===0)for(let j=0;j<segB;j+=3)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;}
+ }
+ // caixa orientada por eixos locais (motor, aletas, painel)
+ function caixa(pi,c,ex,ey,ez,cor){
+  const P=partes[pi];
+  const cantos=[];
+  for(let i=0;i<8;i++){const sx=i&1?1:-1,sy=i&2?1:-1,sz=i&4?1:-1;
+   cantos.push(soma(c,soma(esc(ex,sx),soma(esc(ey,sy),esc(ez,sz)))));}
+  const faces=[[0,1,3,2,[0,0,-1]],[5,4,6,7,[0,0,1]],[4,0,2,6,[-1,0,0]],[1,5,7,3,[1,0,0]],[2,3,7,6,[0,1,0]],[4,5,1,0,[0,-1,0]]];
+  const eixos=[ex,ey,ez];
+  faces.forEach(function(f){
+   let n=[0,0,0];for(let k=0;k<3;k++)n=soma(n,esc(norm(eixos[k]),f[4][k]));n=norm(n);
+   quad(P,cantos[f[0]],cantos[f[1]],cantos[f[2]],cantos[f[3]],n,n,n,n,cor);
+   linha(P,cantos[f[0]],cantos[f[1]]);linha(P,cantos[f[1]],cantos[f[2]]);linha(P,cantos[f[2]],cantos[f[3]]);linha(P,cantos[f[3]],cantos[f[0]]);
+  });
+ }
+ function caixaSimples(pi,c,sx,sy,sz,cor,giroZ){
+  const g=giroZ||0,co=Math.cos(g),si=Math.sin(g);
+  caixa(pi,c,[co*sx/2,si*sx/2,0],[-si*sy/2,co*sy/2,0],[0,0,sz/2],cor);
+ }
+ // cilindro com tampas (cubo da roda, farol, ponteira, tampa do tanque)
+ function cilindro(pi,a,b,r1,r2,cor,seg){
+  const P=partes[pi];seg=seg||18;const bs=base(sub(b,a)),u=bs[0],v=bs[1],d=bs[2];
+  let ant=null,antN=null;
+  for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const n=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+   const pa=soma(a,esc(n,r1)),pb=soma(b,esc(n,r2));
+   if(ant){quad(P,ant[0],pa,pb,ant[1],antN,n,n,antN,cor);if(i%2===0)linha(P,pa,pb);}
+   ant=[pa,pb];antN=n;}
+  // tampas em leque
+  [[a,r1,esc(d,-1)],[b,r2,d]].forEach(function(tampa){
+   const centro=tampa[0],r=tampa[1],n=tampa[2];let antP=null;
+   for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const nn=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+    const p=soma(centro,esc(nn,r));
+    if(antP){const i0=vert(P,centro,n,cor),i1=vert(P,antP,n,cor),i2=vert(P,p,n,cor);P.idx.push(i0,i1,i2);linha(P,centro,p);}
+    antP=p;}
+  });
+ }
+ // tanque esculpido: perfil ao longo do X, secao eliptica que afina nas pontas
+ function tanque(pi){
+  const P=partes[pi];
+  // [x, centroY, raioY, raioZ] — bico fino atras, barriga no meio, ombro na frente
+  const perfil=[[-0.62,1.44,0.02,0.02],[-0.52,1.46,0.11,0.14],[-0.34,1.50,0.18,0.23],[-0.10,1.53,0.21,0.28],[0.16,1.54,0.22,0.29],[0.38,1.51,0.19,0.26],[0.56,1.45,0.13,0.18],[0.68,1.39,0.06,0.08],[0.72,1.37,0.015,0.02]];
+  const seg=22;let ant=null,antN=null;
+  perfil.forEach(function(sec,si){
+   const anel=[],normais=[];
+   for(let j=0;j<=seg;j++){const t=j/seg*Math.PI*2;
+    // achata embaixo (tunel do quadro) e levanta o lombo
+    let y=Math.sin(t)*sec[2];if(y<0)y*=0.55;
+    const p=[sec[0],sec[1]+y,Math.cos(t)*sec[3]];
+    const n=norm([0,Math.sin(t)/Math.max(sec[2],0.03),Math.cos(t)/Math.max(sec[3],0.03)]);
+    anel.push(p);normais.push(n);}
+   if(ant){for(let j=0;j<seg;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],1);
+    for(let j=0;j<seg;j+=2)linha(P,anel[j],anel[j+1]);
+    // linha de cintura do tanque dos dois lados
+    linha(P,anel[0],ant[0]);linha(P,anel[Math.floor(seg/2)],ant[Math.floor(seg/2)]);}
+   ant=anel;antN=normais;
+  });
+  // tampa do tanque + gargalo
+  cilindro(pi,[0.18,1.73,0],[0.18,1.80,0],0.075,0.085,1,16);
+  cilindro(pi,[0.18,1.80,0],[0.18,1.83,0],0.06,0.06,0,16);
+  // emblema lateral dos dois lados
+  [0.295,-0.295].forEach(function(z){cilindro(pi,[0.02,1.52,z*0.96],[0.02,1.52,z],0.085,0.085,2,18);});
+ }
+ // mola helicoidal volta a volta entre dois pontos (amortecedor de verdade)
+ function mola(pi,a,b,raioMola,voltas,fio,cor){
+  const bs=base(sub(b,a)),u=bs[0],v=bs[1];
+  const pts=[];const passos=voltas*16;
+  for(let i=0;i<=passos;i++){const t=i/passos;const ang=t*voltas*Math.PI*2;
+   const centro=soma(a,esc(sub(b,a),t));
+   const r=raioMola*(0.82+0.18*Math.sin(Math.min(1,Math.min(t,1-t)*6)*Math.PI/2));
+   pts.push(soma(centro,soma(esc(u,Math.cos(ang)*r),esc(v,Math.sin(ang)*r))));}
+  // tubo fino seguindo a helice, segmento a segmento
+  for(let i=0;i<pts.length-1;i++)tubo(pi,pts[i],pts[i+1],fio,cor,6);
+ }
+ // faixa curva (paralama) sobre a roda
+ function paralama(pi,c,R,largura,a1,a2,cor){
+  const P=partes[pi];const seg=18;let ant=null;
+  for(let i=0;i<=seg;i++){const a=a1+(a2-a1)*i/seg;
+   const dir=[Math.cos(a),Math.sin(a),0];
+   const meio=soma(c,esc(dir,R));
+   const p1=soma(meio,[0,0,-largura/2]),p2=soma(meio,[0,0,largura/2]);
+   const p1b=soma(c,esc(dir,R-0.035));p1b[2]=-largura/2;
+   const p2b=soma(c,esc(dir,R-0.035));p2b[2]=largura/2;
+   if(ant){quad(P,ant[0],p1,p2,ant[1],ant[4],dir,dir,ant[4],cor);
+    quad(P,p1,ant[0],ant[2],p1b,dir,ant[4],ant[4],dir,cor);
+    quad(P,ant[1],p2,p2b,ant[3],ant[4],dir,dir,ant[4],cor);
+    if(i%3===0){linha(P,p1,p2);}}
+   ant=[p1,p2,p1b,p2b,dir];}
+ }
+ const CY=0,BR=1,AM=2,ES=3; // ciano, brilhante, ambar, escuro
+ // ---------- 0 RODAS ----------
+ [-1.28,1.28].forEach(function(wx,wi){
+  const c=[wx,0.62,0];
+  toro(0,c,0.47,0.155,CY,40,16);              // pneu volumoso
+  toro(0,c,0.345,0.045,BR,36,10);             // aro
+  cilindro(0,[wx,0.62,-0.11],[wx,0.62,0.11],0.085,0.085,BR,16); // cubo
+  for(let k=0;k<16;k++){const a=k/16*Math.PI*2; // raios cruzados
+   tubo(0,[wx+Math.cos(a)*0.07,0.62+Math.sin(a)*0.07,(k%2?0.07:-0.07)],
+          [wx+Math.cos(a+0.35)*0.335,0.62+Math.sin(a+0.35)*0.335,0],0.011,BR,5);}
+  // disco de freio com furos (anel + furos marcados)
+  cilindro(0,[wx,0.62,0.115],[wx,0.62,0.145],0.21,0.21,BR,28);
+  for(let k=0;k<10;k++){const a=k/10*Math.PI*2;
+   cilindro(0,[wx+Math.cos(a)*0.155,0.62+Math.sin(a)*0.155,0.14],[wx+Math.cos(a)*0.155,0.62+Math.sin(a)*0.155,0.152],0.022,0.022,ES,8);}
+  // sulcos do pneu
+  for(let k=0;k<24;k++){const a=k/24*Math.PI*2;
+   tubo(0,[wx+Math.cos(a)*0.60,0.62+Math.sin(a)*0.60,-0.10],[wx+Math.cos(a+0.10)*0.60,0.62+Math.sin(a+0.10)*0.60,0.10],0.012,BR,4);}
+ });
+ // coroa traseira
+ cilindro(0,[-1.28,0.62,-0.17],[-1.28,0.62,-0.14],0.19,0.19,BR,24);
+ for(let k=0;k<18;k++){const a=k/18*Math.PI*2;
+  tubo(0,[-1.28+Math.cos(a)*0.19,0.62+Math.sin(a)*0.19,-0.155],[-1.28+Math.cos(a)*0.225,0.62+Math.sin(a)*0.225,-0.155],0.014,BR,4);}
+ // ---------- 1 QUADRO + AMORTECEDOR COM MOLA + CORRENTE ----------
+ tubo(1,[0.72,1.52,0],[-0.58,1.40,0],0.045,CY,10);            // espinha
+ tubo(1,[0.78,1.34,0],[0.30,0.66,0],0.05,CY,10);              // tubo descendente
+ tubo(1,[0.30,0.66,0],[-0.28,0.52,0],0.04,CY,10);             // berco do motor
+ tubo(1,[-0.28,0.52,0],[-0.58,1.40,0],0.04,CY,10);
+ [0.13,-0.13].forEach(function(z){
+  tubo(1,[-0.58,1.40,z*0.6],[-1.12,1.30,z],0.032,CY,8);       // rabeta do quadro
+  tubo(1,[-0.30,0.58,z],[-1.28,0.62,z],0.042,CY,10);          // balanca
+  tubo(1,[-0.30,0.72,z],[-1.28,0.66,z],0.03,CY,8);
+  tubo(1,[0.72,1.50,z*0.5],[0.30,0.80,z],0.028,CY,8);        // bracos laterais
+  // AMORTECEDOR: corpo + haste + MOLA helicoidal volta a volta
+  const topo=[-0.78,1.34,z+ (z>0?0.05:-0.05)],baseA=[-1.10,0.70,z+(z>0?0.05:-0.05)];
+  cilindro(1,topo,soma(topo,esc(sub(baseA,topo),0.38)),0.052,0.058,BR,14); // corpo do amortecedor
+  tubo(1,soma(topo,esc(sub(baseA,topo),0.38)),baseA,0.026,BR,8);          // haste
+  mola(1,soma(topo,esc(sub(baseA,topo),0.10)),soma(topo,esc(sub(baseA,topo),0.92)),0.105,7,0.026,BR);
+  cilindro(1,[topo[0],topo[1],topo[2]-0.035],[topo[0],topo[1],topo[2]+0.035],0.045,0.045,CY,12); // olhal
+  cilindro(1,[baseA[0],baseA[1],baseA[2]-0.035],[baseA[0],baseA[1],baseA[2]+0.035],0.045,0.045,CY,12);
+ });
+ // corrente fechada pinhao->coroa
+ tuboCurvo(1,[[-0.18,0.74,-0.155],[-0.70,0.84,-0.155],[-1.28,0.83,-0.155],[-1.47,0.62,-0.155],[-1.28,0.41,-0.155],[-0.70,0.44,-0.155],[-0.18,0.50,-0.155],[-0.06,0.62,-0.155]],0.026,BR,6,true);
+ cilindro(1,[-0.18,0.62,-0.18],[-0.18,0.62,-0.13],0.11,0.11,BR,16); // pinhao
+ tubo(1,[-0.35,0.45,0.16],[-0.58,0.06,0.30],0.03,CY,8);      // cavalete lateral
+ tubo(1,[-0.58,0.06,0.30],[-0.44,0.06,0.36],0.03,CY,8);
+ // ---------- 2 MOTOR ----------
+ esfera(2,[0.02,0.62,0],0.40,0.30,0.27,CY,22,16);            // carter arredondado
+ caixaSimples(2,[0.05,0.60,0],0.72,0.44,0.46,CY,0);
+ [0.245,-0.245].forEach(function(z){                          // tampas laterais redondas
+  cilindro(2,[-0.08,0.62,z>0?0.20:-0.26],[-0.08,0.62,z],0.19,0.19,BR,22);
+  cilindro(2,[0.24,0.56,z>0?0.20:-0.26],[0.24,0.56,z],0.12,0.12,BR,18);
+  for(let k=0;k<6;k++){const a=k/6*Math.PI*2;
+   cilindro(2,[-0.08+Math.cos(a)*0.15,0.62+Math.sin(a)*0.15,z],[ -0.08+Math.cos(a)*0.15,0.62+Math.sin(a)*0.15,z+(z>0?0.025:-0.025)],0.018,0.018,BR,6);}
+ });
+ // cilindro inclinado com aletas de refrigeracao
+ const dirCil=norm([0.38,1,0]);
+ for(let k=0;k<7;k++){const c=soma([0.16,0.82,0],esc(dirCil,k*0.075));
+  caixaSimples(2,c,0.54,0.038,0.42,k%2?CY:BR,-0.36);}
+ caixaSimples(2,soma([0.16,0.82,0],esc(dirCil,0.56)),0.58,0.13,0.46,BR,-0.36); // cabecote
+ tubo(2,[0.42,1.28,0.10],[0.52,1.42,0.16],0.028,BR,6);       // vela/cabo
+ caixaSimples(2,[-0.34,0.78,0],0.30,0.34,0.34,CY,0);          // caixa de ar
+ tuboCurvo(2,[[-0.20,0.86,0],[0.02,0.98,0],[0.24,1.06,0]],0.075,CY,10,false); // admissao
+ // ---------- 3 TANQUE ----------
+ tanque(3);
+ // ---------- 4 GARFO + GUIDAO + ESPELHOS + PAINEL ----------
+ [0.15,-0.15].forEach(function(z){
+  tubo(4,[0.80,1.56,z],[1.28,0.62,z],0.042,BR,12);           // bengala do garfo
+  tubo(4,[0.96,1.22,z],[1.28,0.62,z],0.058,CY,12);           // canela inferior
+  for(let k=0;k<5;k++){const t=0.12+k*0.09;                  // sanfona do garfo
+   const c=soma([0.80,1.56,z],esc(sub([1.28,0.62,z],[0.80,1.56,z]),t));
+   cilindro(4,soma(c,[-0.018,0.035,0]),soma(c,[0.018,-0.035,0]),0.068,0.068,CY,12);}
+ });
+ tubo(4,[0.74,1.44,-0.17],[0.74,1.44,0.17],0.045,CY,10);     // mesa inferior
+ tubo(4,[0.80,1.58,-0.17],[0.80,1.58,0.17],0.045,CY,10);     // mesa superior
+ tuboCurvo(4,[[0.62,1.78,-0.52],[0.70,1.82,-0.34],[0.78,1.76,-0.14],[0.80,1.74,0],[0.78,1.76,0.14],[0.70,1.82,0.34],[0.62,1.78,0.52]],0.032,BR,10,false); // guidao curvo
+ [0.52,-0.52].forEach(function(z){
+  tubo(4,[0.62,1.78,z],[0.50,1.76,z+(z>0?0.20:-0.20)],0.048,ES,10); // manopla
+  tubo(4,[0.66,1.74,z*0.82],[0.86,1.66,z*0.95],0.014,BR,6);        // manete
+  tubo(4,[0.70,1.82,z*0.62],[0.60,2.12,z*0.95],0.02,BR,8);         // haste do espelho
+  esfera(4,[0.58,2.16,z*0.98],0.075,0.11,0.15,BR,14,12);           // espelho
+  tuboCurvo(4,[[0.78,1.72,z*0.3],[0.95,1.45,z*0.5],[1.02,1.05,z*0.7],[1.20,0.72,z*0.8]],0.016,ES,6,false); // cabo
+ });
+ cilindro(4,[0.72,1.70,0],[0.64,1.80,0],0.11,0.11,CY,18);    // painel redondo
+ cilindro(4,[0.64,1.80,0],[0.615,1.825,0],0.09,0.09,BR,18);
+ paralama(4,[1.28,0.62,0],0.68,0.30,Math.PI*0.28,Math.PI*0.86,CY); // paralama dianteiro
+ // ---------- 5 FAROL + SETAS + FEIXE ----------
+ cilindro(5,[0.86,1.48,0],[1.06,1.44,0],0.145,0.165,CY,22);  // carcaca
+ cilindro(5,[1.06,1.44,0],[1.10,1.435,0],0.155,0.155,AM,22); // lente ambar
+ cilindro(5,[1.10,1.435,0],[1.115,1.433,0],0.10,0.10,AM,18);
+ [0.30,-0.30].forEach(function(z){
+  tubo(5,[0.92,1.42,z*0.45],[0.98,1.40,z],0.025,CY,8);
+  esfera(5,[1.00,1.40,z],0.055,0.05,0.075,AM,12,10);        // seta
+ });
+ // feixe de luz (cone translucido ambar, cor especial 4)
+ (function(){const P=partes[5];const seg=20;let ant=null;
+  for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;
+   const p1=[1.12,1.435+Math.cos(t)*0.13,Math.sin(t)*0.13];
+   const p2=[2.45,1.05+Math.cos(t)*0.52,Math.sin(t)*0.52];
+   if(ant)quad(P,ant[0],p1,p2,ant[1],[1,0,0],[1,0,0],[1,0,0],[1,0,0],4);
+   ant=[p1,p2];}})();
+ // ---------- 6 ESCAPAMENTO ----------
+ tuboCurvo(6,[[0.44,1.10,0.10],[0.58,0.86,0.20],[0.50,0.58,0.28],[0.10,0.44,0.31],[-0.45,0.46,0.32],[-0.80,0.54,0.32]],0.062,BR,12,false); // coletor curvo
+ cilindro(6,[-0.80,0.56,0.34],[-1.54,0.78,0.34],0.105,0.13,CY,20); // ponteira conica
+ cilindro(6,[-1.54,0.78,0.34],[-1.60,0.795,0.34],0.088,0.088,ES,18); // boca escura
+ for(let k=0;k<6;k++){const x=-0.95-k*0.09;                   // furos do protetor termico
+  cilindro(6,[x,0.60+k*0.022,0.425],[x,0.60+k*0.022,0.445],0.02,0.02,ES,8);}
+ tubo(6,[-0.95,0.66,0.32],[-0.88,1.02,0.20],0.024,CY,8);     // suporte
+ // ---------- 7 BANCO + RABETA + LANTERNA + PEDALEIRAS ----------
+ (function(){ // banco esculpido por perfil, costura em linhas
+  const P=partes[7];
+  const perfil=[[-1.24,1.40,0.03,0.05],[-1.10,1.47,0.09,0.17],[-0.88,1.51,0.11,0.21],[-0.64,1.52,0.10,0.20],[-0.46,1.50,0.07,0.15],[-0.36,1.46,0.03,0.07]];
+  const seg=18;let ant=null,antN=null;
+  perfil.forEach(function(sec){
+   const anel=[],normais=[];
+   for(let j=0;j<=seg;j++){const t=j/seg*Math.PI*2;
+    let y=Math.sin(t)*sec[2];if(y<0)y*=0.35;
+    anel.push([sec[0],sec[1]+y,Math.cos(t)*sec[3]]);
+    normais.push(norm([0,Math.sin(t)/Math.max(sec[2],0.03),Math.cos(t)/Math.max(sec[3],0.03)]));}
+   if(ant){for(let j=0;j<seg;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],CY);
+    for(let j=0;j<seg;j+=2)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;});
+ })();
+ // rabeta afunilada + lanterna
+ cilindro(7,[-1.18,1.36,0],[-1.44,1.28,0],0.13,0.05,CY,14);
+ esfera(7,[-1.46,1.27,0],0.045,0.06,0.09,AM,12,10);
+ paralama(7,[-1.28,0.62,0],0.68,0.32,Math.PI*0.55,Math.PI*1.12,CY); // paralama traseiro
+ [0.30,-0.30].forEach(function(z){
+  tubo(7,[-0.05,0.52,z*0.55],[-0.02,0.48,z],0.03,CY,8);
+  caixaSimples(7,[-0.02,0.47,z+(z>0?0.07:-0.07)],0.30,0.045,0.13,BR,0); // pedaleira
+  tubo(7,[-0.72,0.66,z*0.55],[-0.78,0.72,z],0.026,CY,8);
+  caixaSimples(7,[-0.78,0.73,z+(z>0?0.06:-0.06)],0.24,0.04,0.11,CY,0);  // pedaleira garupa
+ });
+ tubo(7,[0.18,0.50,0.30],[0.34,0.42,0.42],0.022,BR,6);       // pedal de freio
+ tubo(7,[0.10,0.52,-0.30],[0.28,0.58,-0.44],0.022,BR,6);     // pedal de cambio
+ return partes;
+}
+const ANCORAS_MOTO3D=[[-1.28,0.10,0,'RODAS'],[-0.95,1.05,0.25,'AMORTECEDOR + MOLA'],[0.05,0.35,0,'MOTOR'],[0.05,1.95,0,'TANQUE'],[0.62,2.30,0,'GUIDÃO'],[1.12,1.72,0,'FAROL'],[-1.15,0.95,0.35,'ESCAPAMENTO'],[-0.82,1.68,0,'BANCO']];
+let holo3d=null;
+function prepararHolo3D(){
+ if(holo3d)return holo3d.ok;
+ const cv=document.getElementById('holo3d');
+ if(!cv){holo3d={ok:false};return false}
+ let gl=null;
+ try{gl=cv.getContext('webgl',{alpha:true,antialias:true})||cv.getContext('experimental-webgl',{alpha:true})}catch(e){}
+ if(!gl){holo3d={ok:false};return false}
+ const vs='attribute vec3 p;attribute vec3 n;attribute float c;uniform mat4 mvp;uniform mat4 modelo;varying vec3 vn;varying vec3 vp;varying float vc;void main(){vec4 mundo=modelo*vec4(p,1.0);vp=mundo.xyz;vn=normalize(mat3(modelo)*n);vc=c;gl_Position=mvp*vec4(p,1.0);}';
+ const fs='precision mediump float;varying vec3 vn;varying vec3 vp;varying float vc;uniform vec3 corBase;uniform float alfa;uniform float tempo;void main(){vec3 N=normalize(vn);vec3 V=vec3(0.0,0.25,1.0);float fres=pow(1.0-abs(dot(N,V)),2.0);vec3 luz=normalize(vec3(-0.45,0.85,0.65));float dif=max(dot(N,luz),0.0);float scan=0.85+0.15*sin(vp.y*90.0-tempo*6.0);vec3 cor=corBase;float a=alfa;if(vc>3.5){cor=vec3(1.0,0.72,0.25);a=alfa*0.16;}else if(vc>2.5){cor=vec3(0.02,0.10,0.18);}else if(vc>1.5){cor=vec3(1.0,0.62,0.15);}else if(vc>0.5){cor=mix(corBase,vec3(0.85,0.97,1.0),0.55);}vec3 final=cor*(0.35+0.85*dif)*scan+corBase*fres*1.4;gl_FragColor=vec4(final,a*(0.55+0.65*fres+0.35*dif));}';
+ function compila(tipo,src){const s=gl.createShader(tipo);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null}
+ const sv=compila(gl.VERTEX_SHADER,vs),sf=compila(gl.FRAGMENT_SHADER,fs);
+ if(!sv||!sf){holo3d={ok:false};return false}
+ const prog=gl.createProgram();gl.attachShader(prog,sv);gl.attachShader(prog,sf);gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){holo3d={ok:false};return false}
+ const geo=gerarMoto3D();
+ const buffers=geo.map(function(P){
+  function buf(dados,tipo){const b=gl.createBuffer();gl.bindBuffer(tipo,b);gl.bufferData(tipo,dados,gl.STATIC_DRAW);return b}
+  return {pos:buf(new Float32Array(P.pos),gl.ARRAY_BUFFER),nor:buf(new Float32Array(P.nor),gl.ARRAY_BUFFER),
+   cor:buf(new Float32Array(P.cor),gl.ARRAY_BUFFER),idx:buf(new Uint32Array(P.idx),gl.ELEMENT_ARRAY_BUFFER),
+   nIdx:P.idx.length,linhas:buf(new Float32Array(P.linhas),gl.ARRAY_BUFFER),nLinhas:P.linhas.length/3};
+ });
+ const ext=gl.getExtension('OES_element_index_uint');
+ holo3d={ok:true,cv:cv,gl:gl,prog:prog,buffers:buffers,
+  loc:{p:gl.getAttribLocation(prog,'p'),n:gl.getAttribLocation(prog,'n'),c:gl.getAttribLocation(prog,'c'),
+   mvp:gl.getUniformLocation(prog,'mvp'),modelo:gl.getUniformLocation(prog,'modelo'),
+   corBase:gl.getUniformLocation(prog,'corBase'),alfa:gl.getUniformLocation(prog,'alfa'),tempo:gl.getUniformLocation(prog,'tempo')}};
+ return true;
+}
+function matrizPerspectiva(fov,aspecto,perto,longe){
+ const f=1/Math.tan(fov/2),nf=1/(perto-longe);
+ return [f/aspecto,0,0,0, 0,f,0,0, 0,0,(longe+perto)*nf,-1, 0,0,2*longe*perto*nf,0];
+}
+function multiplicaMatriz(a,b){
+ const r=new Array(16);
+ for(let c=0;c<4;c++)for(let l=0;l<4;l++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+l]*b[c*4+k];r[c*4+l]=s}
+ return r;
+}
+function desenharMoto3D(agora){
+ if(!holoMontagem||!/moto|motocicleta|motinha/.test(normCena(holoMontagem.nome)))return false;
+ if(!prepararHolo3D())return false;
+ const cv=holo3d.cv,gl=holo3d.gl;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ const W=window.innerWidth,H=window.innerHeight;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ cv.style.display='block';
+ gl.viewport(0,0,cv.width,cv.height);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ gl.useProgram(holo3d.prog);
+ const t=(agora-holoMontagem.inicio)/1000;
+ const total=holoMontagem.pecas.length;
+ const p=Math.max(0,Math.min(1,(agora-holoMontagem.inicio)/(total*380)));
+ const giro=-0.42+Math.sin(t*0.35)*0.16+(p<1?(1-p)*0.25:0);
+ const cg=Math.cos(giro),sg=Math.sin(giro);
+ const inclinacao=0.10+Math.sin(t*0.5)*0.02;
+ const ci=Math.cos(inclinacao),si=Math.sin(inclinacao);
+ // camera: moto grande no palco, acima da telinha
+ const escala=W<560?0.92:1.05;
+ const vista=[escala,0,0,0, 0,escala,0,0, 0,0,1,0, 0,-0.55,-5.4,1];
+ const rotY=[cg,0,-sg,0, 0,1,0,0, sg,0,cg,0, 0,0,0,1];
+ const rotX=[1,0,0,0, 0,ci,si,0, 0,-si,ci,0, 0,0,0,1];
+ const base=multiplicaMatriz(vista,multiplicaMatriz(rotX,rotY));
+ const proj=matrizPerspectiva(0.72,W/H,0.1,30);
+ const loc=holo3d.loc;
+ gl.uniform1f(loc.tempo,t);
+ const rotulos=document.getElementById('rotulos3d');
+ for(let i=0;i<total;i++){
+  const q=Math.max(0,Math.min(1,p*total-i));
+  if(q<=0)continue;
+  const suave=q*q*(3-2*q);
+  const entra=1-suave;
+  const dx=entra*(i%2?1.6:-1.6),dy=entra*1.5,dz=entra*-0.8;
+  const s=0.55+0.45*suave;
+  const modelo=[s,0,0,0, 0,s,0,0, 0,0,s,0, dx,dy-0.62,dz,1];
+  const mundo=multiplicaMatriz(base,modelo);
+  gl.uniformMatrix4fv(loc.modelo,false,new Float32Array(mundo));
+  gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiplicaMatriz(proj,mundo)));
+  const entrando=q<1;
+  gl.uniform3f(loc.corBase,entrando?0.25:0.10,entrando?0.95:0.72,entrando?0.62:1.0);
+  const B=holo3d.buffers[i];
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.pos);gl.enableVertexAttribArray(loc.p);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.nor);gl.enableVertexAttribArray(loc.n);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.cor);gl.enableVertexAttribArray(loc.c);gl.vertexAttribPointer(loc.c,1,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.idx);
+  gl.depthMask(false);
+  gl.uniform1f(loc.alfa,0.42*suave);
+  gl.drawElements(gl.TRIANGLES,B.nIdx,gl.UNSIGNED_INT,0);
+  gl.depthMask(true);
+  gl.uniform1f(loc.alfa,0.95*suave);
+  gl.bindBuffer(gl.ARRAY_BUFFER,B.linhas);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);
+  gl.disableVertexAttribArray(loc.n);gl.vertexAttrib3f(loc.n,0,0,1);
+  gl.disableVertexAttribArray(loc.c);gl.vertexAttrib1f(loc.c,1);
+  gl.drawArrays(gl.LINES,0,B.nLinhas);
+ }
+ // rotulos projetados das pecas ja montadas
+ if(rotulos){
+  if(rotulos.children.length!==total){rotulos.innerHTML='';for(let i=0;i<total;i++){const d=document.createElement('div');d.className='rotulo3d';d.textContent=ANCORAS_MOTO3D[i][3];rotulos.appendChild(d)}}
+  const mvp=multiplicaMatriz(proj,base);
+  for(let i=0;i<total;i++){
+   const el=rotulos.children[i];const q=Math.max(0,Math.min(1,p*total-i));
+   if(q<0.55){el.style.opacity='0';continue}
+   const a=ANCORAS_MOTO3D[i];
+   const v=[a[0],a[1]-0.62,a[2],1];const r=[0,0,0,0];
+   for(let l=0;l<4;l++){let s=0;for(let k=0;k<4;k++)s+=mvp[k*4+l]*v[k];r[l]=s}
+   const x=(r[0]/r[3]*0.5+0.5)*W,y=(-r[1]/r[3]*0.5+0.5)*H;
+   el.style.opacity=String(Math.min(1,(q-0.55)*2.4));
+   el.style.transform='translate(-50%,-50%) translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';
+   el.classList.toggle('entrando',q<1);
+  }
+ }
+ return true;
+}
+function esconderMoto3D(){
+ const cv=document.getElementById('holo3d');if(cv)cv.style.display='none';
+ const r=document.getElementById('rotulos3d');if(r)r.innerHTML='';
+}
+
 function iniciarHolo(){
  try{holoLigado=localStorage.getItem('jarves-holo')!=='off'}catch(e){}
  const cv=document.getElementById('holo');if(!cv||!cv.getContext)return;
@@ -907,7 +1334,7 @@ function iniciarHolo(){
   // v99: o relogio do requestAnimationFrame nao e o mesmo do Date.now();
   // misturar os dois fazia a montagem nascer negativa e o desenho sumir.
   const agora=Date.now();
-  const t=(agora-holoInicio)/1000;let montado;if(holoMontagem){montado=Math.max(0,Math.min(1,(agora-holoMontagem.inicio)/(holoMontagem.pecas.length*320)))}else{montado=Math.min(1,(t%14)/5)}const suave=montado*montado*(3-2*montado);
+  const t=(agora-holoInicio)/1000;let montado;if(holoMontagem){montado=Math.max(0,Math.min(1,(agora-holoMontagem.inicio)/(holoMontagem.pecas.length*380)))}else{montado=Math.min(1,(t%14)/5)}const suave=montado*montado*(3-2*montado);
   const cx=W/2,cy=H*0.36,esc=holoMontagem?Math.min(W*0.30,H*0.26):Math.min(W,H)*0.27,ang=t*0.45,ca=Math.cos(ang),sa=Math.sin(ang),cb=Math.cos(0.6),sb=Math.sin(0.6);
   function projetar(p){
    let x=p[0]*ca-p[2]*sa,z=p[0]*sa+p[2]*ca,y=p[1]*cb-z*sb;z=p[1]*sb+z*cb;
@@ -964,7 +1391,7 @@ function comandoHolo(v,t){
   montarNoPalco('Jarves');return '🧊 Montagem 3D ligada, Senhor Chefe: o palco grande tá montando a Jarves peça por peça e a conversa fica na telinha pequena. Fala “desliga holograma” se quiser apagar.';
  }
  if(t==='desliga holograma'||t==='desligar holograma'||t==='apaga holograma'||t==='sem holograma'){
-  holoLigado=false;
+  holoLigado=false;esconderMoto3D();
   try{localStorage.setItem('jarves-holo','off')}catch(e){}
   return '🧊 Holograma apagado, Senhor Chefe. Fala “montagem 3d” pra ligar de novo.';
  }
@@ -973,8 +1400,9 @@ function comandoHolo(v,t){
 function comandoManos(v,t){
  const NL=String.fromCharCode(10);
  const feito=[
+  'Holograma 3D de verdade (v108): moto em WebGL proprio sem CDN — tanque esculpido por perfil com tampa e emblema, amortecedor com mola helicoidal volta a volta, pneu volumoso com sulcos, raios cruzados, disco com furos, motor em bloco com aletas, escape curvo com ponteira, farol com feixe; materiais translucidos ciano com brilho de borda, camera girando leve, pecas voando e encaixando com rotulo, fallback pro desenho 2D se WebGL falhar',
   'Minhas 3 acoes de hoje (v106): “minhas 3 acoes de hoje” / “o que eu faco hoje” junta pedido atrasado, conta vencendo, compromisso, fiado, meta de 3 feitos, ideia aberta e estoque baixo, e entrega so as 3 primeiras em ordem de urgencia, uma de cada vez (offline)',
-  'Holograma detalhado estilo laboratorio (v107): moto com pneu/aro/raios/disco, quadro tubular, motor com aletas, tanque curvo, guidao com espelhos, farol com lente e feixe, escapamento com ponteira, corrente e pedaleiras; volume com profundidade, preenchimento translucido, rotulos com linha guia, particulas e varredura no palco; mesmo padrao de volume nos outros objetos',
+  'Holograma detalhado estilo laboratorio (v108): moto com pneu/aro/raios/disco, quadro tubular, motor com aletas, tanque curvo, guidao com espelhos, farol com lente e feixe, escapamento com ponteira, corrente e pedaleiras; volume com profundidade, preenchimento translucido, rotulos com linha guia, particulas e varredura no palco; mesmo padrao de volume nos outros objetos',
   'Holograma ligeiro e sem cache velho (v103): “fassa uma moto” do jeito que ele escreve desenha local na hora, peca a cada 320ms (moto pronta em ~2,5s), selinhos pequenos em linha, telinha menor sem cobrir o desenho, e ao abrir ela limpa o cache e recarrega sozinha se o servidor tiver versao nova',
   'Modo seguranca da casa (v103, codigo do Manus revisado): palavra-chave configuravel pelo dono (padrao “proteja o celeiro”), escuta local no servico Android com notificacao visivel e botao Desligar, so resultado final (parcial nao dispara), ao ouvir vibra, registra horario, liga so luz/sirene de aparelho permitido e autorizado, abre tela de emergencia com botao grande Ligar 190 sem ligacao automatica; historico de seguranca na pagina',
   'Palco desenha a casa inteira (v100): “criar uma cadeira/mesa/sofa/cama/computador/relogio/ar-condicionado/fogao/maquina de lavar” monta o desenho peca por peca no palco grande (antes virava cubo generico); rotulos das pecas agora tem fundo escuro e ficam dentro da tela, testado ao vivo',
@@ -1023,7 +1451,7 @@ function comandoManos(v,t){
   'Retry seguro sem duplicar (v97): se a ligação cair no meio de um pedido (chat, tarefa, rotina, memória), a página tenta de novo com o mesmo código e o servidor devolve a resposta guardada sem executar duas vezes; app Android reconecta sozinho com espera crescente (1s a 30s, até 6 tentativas) quando o servidor está acordando',
   'Atualização automática (v96): ao abrir, a página compara a versão dela com a do servidor e avisa se tem versão nova; “atualizar jarves” limpa o cache velho e recarrega sem apagar memória/notas/lista',
   'Ligar/desligar aparelho permitido (v95): “ligar tv”/“desligar tv” só se permitido, dentro do app Android no mesmo Wi-Fi — PonteCasa.comandar tenta os comandos locais comuns sem senha (Shelly /relay/0?turn=, Tasmota /cm?cmnd=Power, ESPHome /switch/.../turn_on) e a página só diz que ligou se o aparelho confirmar; bloqueado/não achado/sem app ela avisa o passo único',
-  'Descoberta de aparelhos no Wi-Fi (v94): dentro do app Android, “descobrir aparelhos” varre a rede de casa (portas de painel/TV/câmera), cadastra quem responder com palpite de nome (roteador/camera/tv) e cada um nasce bloqueado — só mexe com permissão por aparelho; pela página ela avisa o passo único (instalar o APK v107)',
+  'Descoberta de aparelhos no Wi-Fi (v94): dentro do app Android, “descobrir aparelhos” varre a rede de casa (portas de painel/TV/câmera), cadastra quem responder com palpite de nome (roteador/camera/tv) e cada um nasce bloqueado — só mexe com permissão por aparelho; pela página ela avisa o passo único (instalar o APK v108)',
   'Rotinas automáticas todo dia (v92): “todo dia às 7h trabalha nisso: …” ela dispara sozinha no servidor no horário (fuso do Senhor Chefe), faz em segundo plano e o resultado aparece ao abrir; “minhas rotinas” lista e “cancela rotina 1” apaga; cópia no aparelho restaura se o Render reiniciar; se o servidor grátis estiver dormindo na hora, ela faz assim que acordar no mesmo dia',
   'Trabalho em segundo plano com aviso ao voltar (v91): “trabalha nisso: …” manda pra fila do servidor, ela faz sozinha com o app fechado e, ao abrir de novo, anuncia os resultados novos na telinha com cena no palco; “resultados” mostra tudo',
  'Criar sem recusa (v90): “crie uma moto” (e criar/montar/desenhar/projetar/fazer qualquer coisa) monta holograma reconhecível peça por peça no palco — moto com rodas, quadro, motor, tanque, guidão, farol, escapamento e banco acendendo um a um; cérebro treinado pra nunca recusar criação por ser física nem tratar como compra',
@@ -1031,14 +1459,14 @@ function comandoManos(v,t){
   'Palco holográfico grande (v87): tela toda é o palco azul de montagem (grade/piso, anéis HUD, peça central) e a conversa fica em telinha pequena flutuante, minimizável/expansível; “criar/montar X” monta peça por peça com etapas nomeadas uma a uma'
  ];
  const falta=[
-  'App Android: testar o APK v107 no celular do Senhor Chefe (modo seguranca/palavra-chave + ligar/desligar aparelho permitido + descoberta Wi-Fi + assistente padrão + alarme com app fechado + painel/bolinha/escuta/ler tela com as permissões dele)',
+  'App Android: testar o APK v108 no celular do Senhor Chefe (modo seguranca/palavra-chave + ligar/desligar aparelho permitido + descoberta Wi-Fi + assistente padrão + alarme com app fechado + painel/bolinha/escuta/ler tela com as permissões dele)',
   'Casa no Wi-Fi: adaptar o comando por marca/modelo quando o aparelho dele não responder aos comandos locais comuns (v95) — TV/câmera/roteador normalmente não ligam por esses comandos; tomada/luz inteligente tipo Shelly/Tasmota/ESPHome sim',
   'Memória permanente no servidor mesmo sem abrir no celular (hoje ela se restaura sozinha ao abrir no aparelho; se limpar o aparelho sem backup, perde)',
   'Conectar nas contas dele (Shopee, Instagram, YouTube, Gmail) pra agir sozinha em segundo plano como o Muse',
   'Outras pessoas entrarem pela conta Google, com aprendizado contínuo por pessoa',
   'Registrar a digital no celular do Senhor Chefe (ele fala “minha digital” na Jarves)'
  ];
- const prox='Próximo passo: ele instalar o APK v107, permitir o microfone e falar “ativar modo segurança” pra testar a palavra-chave; no Wi-Fi de casa, “descobrir aparelhos”, “permitir nome” e “ligar nome”; depois memória permanente no servidor.';
+ const prox='Próximo passo: ele instalar o APK v108, permitir o microfone e falar “ativar modo segurança” pra testar a palavra-chave; no Wi-Fi de casa, “descobrir aparelhos”, “permitir nome” e “ligar nome”; depois memória permanente no servidor.';
  if(t==='teu progresso'||t==='seu progresso'||t==='quantos por cento'||t==='porcentagem'||t==='quanto falta pra ficar pronta'){
   return '📊 Meu progresso honesto, Senhor Chefe: conversa e comandos da página estão fortes ('+feito.length+' frentes prontas), mas ainda não sou o app Android nem ajo sozinha nas tuas contas. Estimativa de antes: 4 a 8 semanas pra ficar bem completa. Fala “pacote pros manos” que eu listo feito e falta.';
  }
@@ -1158,7 +1586,7 @@ async function sincronizarMemoria(auto){
 // Se o servidor tiver versao maior, avisa na telinha. "atualizar jarves"
 // limpa o cache do service worker e recarrega buscando a pagina nova,
 // sem apagar memoria, notas, lista nem nada guardado no aparelho.
-const VERSAO_JARVES='v107';
+const VERSAO_JARVES='v108';
 function numeroVersao(x){const n=parseInt(String(x||'').replace(/[^0-9]/g,''),10);return isNaN(n)?0:n}
 async function versaoDoServidor(){
  try{const r=await fetch('/health?ts='+Date.now(),{cache:'no-store'});if(!r.ok)return null;const j=await r.json();return j.versao||null}catch(e){return null}
@@ -1506,10 +1934,10 @@ function comandoSeguranca(v,t){
    const ativa=e.indexOf('ativa=sim')>=0;
    return '🛡️ Modo segurança '+(ativa?'LIGADO ✅':'desligado')+', Senhor Chefe. Palavra-chave: “'+palavra()+'”. Ações autorizadas: '+acoes().length+'.'+NL+(ativa?'Fala a palavra-chave que eu vibro, registro, faço as ações autorizadas e abro a tela com o botão Ligar 190. Desligar: “desativar modo segurança”.':'Ligar: “ativar modo segurança”.')+NL+ajuda;
   }
-  return '🛡️ Modo segurança só escuta dentro do meu app Android (jarves-v107.apk), Senhor Chefe — pela página eu não fico ouvindo com o app fechado.'+NL+'Tua palavra-chave guardada: “'+palavra()+'”. Ações autorizadas: '+acoes().length+'.'+NL+ajuda;
+  return '🛡️ Modo segurança só escuta dentro do meu app Android (jarves-v108.apk), Senhor Chefe — pela página eu não fico ouvindo com o app fechado.'+NL+'Tua palavra-chave guardada: “'+palavra()+'”. Ações autorizadas: '+acoes().length+'.'+NL+ajuda;
  }
  if(/^(ativar|ligar|liga|comecar|iniciar) (o )?modo seguranca$/.test(tn)){
-  if(!ponte)return '🛡️ Pra ativar o modo segurança precisa do app Android novo (jarves-v107.apk), Senhor Chefe — é ele que escuta a palavra-chave com o app fechado, com notificação visível e botão Desligar.'+NL+'Passo único: instala o APK v107, abre a Jarves, permite o microfone e fala “ativar modo segurança”. Tua palavra-chave: “'+palavra()+'”.';
+  if(!ponte)return '🛡️ Pra ativar o modo segurança precisa do app Android novo (jarves-v108.apk), Senhor Chefe — é ele que escuta a palavra-chave com o app fechado, com notificação visível e botão Desligar.'+NL+'Passo único: instala o APK v108, abre a Jarves, permite o microfone e fala “ativar modo segurança”. Tua palavra-chave: “'+palavra()+'”.';
   let r='';try{r=ponte.ativar(palavra(),JSON.stringify(acoes()))}catch(e){r='erro'}
   if(r==='sem-permissao')return '🛡️ Falta a permissão do microfone, Senhor Chefe. Toca no botão “👂 Escuta Jarves” aqui em cima do app, permite o microfone e fala “ativar modo segurança” de novo. Sem microfone eu não ouço a palavra-chave.';
   if(r!=='ok')return '🛡️ Não consegui ligar o modo segurança agora, Senhor Chefe. Confere o microfone do app e tenta “ativar modo segurança” de novo.';
@@ -1622,7 +2050,7 @@ function comandoCasa(v,t){
 
  if(/^(descobrir|procurar|buscar|achar|varrer)\\s+(os\\s+)?aparelhos/.test(tn)||tn==='descobrir casa'||tn==='descobrir wifi'||tn==='descobrir wi-fi'||tn==='descobrir aparelhos da casa'){
   if(!(window.JarvesCasa&&window.JarvesCasa.descobrir)){
-   return '🏠 Descobrir os aparelhos sozinha eu só consigo dentro do meu app Android (jarves-v107.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não enxergo tua rede.'+NL+'Passo único: instala o APK v107, abre ele no Wi-Fi de casa e fala “descobrir aparelhos”.'+NL+'Cadastrar na mão segue valendo aqui: “aparelho tv 192.168.0.10”.';
+   return '🏠 Descobrir os aparelhos sozinha eu só consigo dentro do meu app Android (jarves-v108.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não enxergo tua rede.'+NL+'Passo único: instala o APK v108, abre ele no Wi-Fi de casa e fala “descobrir aparelhos”.'+NL+'Cadastrar na mão segue valendo aqui: “aparelho tv 192.168.0.10”.';
   }
   try{window.JarvesCasa.descobrir()}catch(e){return '🏠 Não consegui começar a procura, Senhor Chefe. Confere se o celular tá no Wi-Fi de casa e tenta de novo.'}
   let tentativas=0;
@@ -1699,7 +2127,7 @@ function comandoCasa(v,t){
   if(!x)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Cadastra (“aparelho '+alvo+' 192.168.0.10”) ou, no app, fala “descobrir aparelhos”. Fala “minha casa” pra ver os teus.';
   if(!x.permitido)return '🔒 '+x.nome+' tá bloqueado, Senhor Chefe — eu só mexo com tua permissão, um por um. Fala “permitir '+x.nome+'” que eu libero, aí manda “'+(ligar?'ligar ':'desligar ')+x.nome+'” de novo.';
   if(!(window.JarvesCasa&&window.JarvesCasa.comandar)){
-   return '💡 '+(ligar?'Ligar':'Desligar')+' '+x.nome+' ('+x.endereco+') eu só consigo dentro do meu app Android novo (jarves-v107.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não alcanço teu aparelho.'+NL+'Passo único: instala o APK v107, abre ele no Wi-Fi de casa e fala “'+(ligar?'ligar ':'desligar ')+x.nome+'”. Ele já tá ✅ permitido.';
+   return '💡 '+(ligar?'Ligar':'Desligar')+' '+x.nome+' ('+x.endereco+') eu só consigo dentro do meu app Android novo (jarves-v108.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não alcanço teu aparelho.'+NL+'Passo único: instala o APK v108, abre ele no Wi-Fi de casa e fala “'+(ligar?'ligar ':'desligar ')+x.nome+'”. Ele já tá ✅ permitido.';
   }
   try{window.JarvesCasa.comandar(x.endereco,ligar?'ligar':'desligar')}catch(e){return '💡 Não consegui mandar o comando pra '+x.nome+', Senhor Chefe. Confere se o celular tá no Wi-Fi de casa e tenta de novo.'}
   let tent=0;
@@ -3378,11 +3806,11 @@ function comandoAppAndroid(v,t){
     return '🤖 Abrindo a tela do Android, Senhor Chefe: escolhe a Jarves como assistente padrão e confirma. Depois disso, segurar o botão início (ou o gesto do assistente) me chama em qualquer tela, no lugar do Gemini.';
    }
   }catch(e){}
-  return '🤖 Pra eu virar teu assistente padrão precisa do app Android novo (jarves-v107.apk), Senhor Chefe — fala “app android”. Depois de instalar, abre a Jarves e fala “assistente padrão” que eu abro a tela certa do Android pra tu escolher a Jarves. Aí segurar o botão início me chama em qualquer tela.';
+  return '🤖 Pra eu virar teu assistente padrão precisa do app Android novo (jarves-v108.apk), Senhor Chefe — fala “app android”. Depois de instalar, abre a Jarves e fala “assistente padrão” que eu abro a tela certa do Android pra tu escolher a Jarves. Aí segurar o botão início me chama em qualquer tela.';
  }
  if(!/^(app android|baixar app|instalar apk|apk|bolinha sobre (os )?apps|app de verdade)$/.test(n))return null;
  const NL=String.fromCharCode(10);
- return '📱 App Android da Jarves pronto, Senhor Chefe — compilado e assinado (jarves-v107.apk, descoberta de aparelhos no Wi-Fi + assistente padrão + alarme com app fechado + painel por cima de qualquer tela).'+NL+
+ return '📱 App Android da Jarves pronto, Senhor Chefe — compilado e assinado (jarves-v108.apk, descoberta de aparelhos no Wi-Fi + assistente padrão + alarme com app fechado + painel por cima de qualquer tela).'+NL+
  'O que ele faz que esta página não faz:'+NL+
  '🤖 Assistente padrão (novo na v85): dentro do app, fala “assistente padrão” que eu abro a tela do Android pra tu escolher a Jarves no lugar do Gemini — depois, segurar o botão início (ou o gesto do assistente) me chama em qualquer tela.'+NL+
  '⏰ Alarme com o app FECHADO (v84): marca “alarme em 5 minutos” ou “alarme às 7:30” aqui dentro do app e pode fechar tudo — na hora eu vibro, toco o despertador e abro na tua tela. Se o celular reiniciar, eu reagendo sozinha. “cancelar alarme” cancela de verdade.'+NL+
@@ -3416,11 +3844,11 @@ document.getElementById('tela').onclick=async()=>{try{const stream=await navigat
 document.getElementById('foto').onclick=()=>document.getElementById('arq').click();document.getElementById('arq').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{add('Foto enviada. O que tu quer saber dela, Senhor Chefe? Escreve ou só espera eu olhar.','ia');const img=String(rd.result).split(',')[1];const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Olha esta foto que o Senhor Chefe mandou e diz o que é, o que está escrito e o que ele pode fazer, curto e direto em pt-BR.',imageBase64:img,mimeType:f.type||'image/jpeg'})});const j=await r.json();add(j.reply||'Não consegui olhar a foto.','ia');falar(j.reply||'')};rd.readAsDataURL(f)};
 let p;addEventListener('appinstalled',()=>{try{localStorage.setItem('jarves-instalada','sim')}catch(e){}const b=document.getElementById('install');if(b)b.style.display='none'});addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;document.getElementById('install').style.display='block'});document.getElementById('install').onclick=()=>p&&p.prompt();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script></body></html>`));
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-app.get('/health', (req,res)=>res.json({ok:true,versao:'v107',criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',ias:{gemini:true,groq:groqAtiva(),manus:'fora'}}));
+app.get('/health', (req,res)=>res.json({ok:true,versao:'v108',criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',ias:{gemini:true,groq:groqAtiva(),manus:'fora'}}));
 // Diagnostico honesto (v98): o que esta de pe, sem expor chave nem dado sensivel.
 app.get('/diagnostico', limiteRequisicoes(30), (req,res)=>{
   const m=getMemory();
-  res.json({versao:'v107',servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:process.env.JARVES_DB_URL?'banco configurado':'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura)'},seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO,manus:'fora'},contas:'nenhuma conectada ainda (OAuth oficial, com aprovacao do Senhor Chefe, sem guardar senha)'});
+  res.json({versao:'v108',servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:process.env.JARVES_DB_URL?'banco configurado':'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura)'},seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO,manus:'fora'},contas:'nenhuma conectada ainda (OAuth oficial, com aprovacao do Senhor Chefe, sem guardar senha)'});
 });
 // Estrutura pronta pras contas (v98): lista o que pode conectar via OAuth
 // oficial quando o Senhor Chefe autorizar na tela do servico. Nenhuma senha
@@ -3635,7 +4063,7 @@ async function chamarGroq(texto){
     return String(reply).trim();
   } finally { clearTimeout(timer); }
 }
-app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:'v107',gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',manus:'ajuda de fora, sem API de credito',regra:'pergunta curta vai pra Groq se ligada; erro/cota/sem chave cai pro Gemini sozinha; chave so no Render'}));
+app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:'v108',gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',manus:'ajuda de fora, sem API de credito',regra:'pergunta curta vai pra Groq se ligada; erro/cota/sem chave cai pro Gemini sozinha; chave so no Render'}));
 app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
   try{
     const body = req.body||{};
