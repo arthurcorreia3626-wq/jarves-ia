@@ -145,16 +145,32 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        // v98: WebView fechado — sem acesso a arquivo local, sem conteudo misto
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.getSettings().setCacheMode(temInternet()
             ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
         web.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
         web.addJavascriptInterface(new PonteCasa(this), "JarvesCasa");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest req) {
-                runOnUiThread(new Runnable() { public void run() { req.grant(req.getResources()); } });
+                // v98: microfone/camera so pra origem da Jarves, nunca pra outro site
+                final String origem = req.getOrigin() == null ? "" : req.getOrigin().toString();
+                runOnUiThread(new Runnable() { public void run() {
+                    if (origem.startsWith("https://jarves-ia.onrender.com")) req.grant(req.getResources());
+                    else req.deny();
+                } });
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                // v98: pontes Android so valem dentro da Jarves; link de fora abre no navegador
+                String url = req.getUrl() == null ? "" : req.getUrl().toString();
+                if (url.startsWith("https://jarves-ia.onrender.com")) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); } catch (Exception e) {}
+                return true;
+            }
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (req.isForMainFrame()) { paginaOk = false; reconectarComAtraso(); }
             }

@@ -1,8 +1,13 @@
 {
   "name": "projeto-gemini",
-  "version": "1.0.0",
+  "version": "0.98.0",
   "type": "module",
-  "scripts": { "start": "node index.js", "dev": "node --watch index.js" },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --check index.js && node --check memory.js && node testes.mjs",
+    "build": "node --check index.js && node --check memory.js && echo build ok: servidor e memoria com sintaxe valida"
+  },
   "dependencies": {
     "@google/genai": "latest",
     "express": "latest",

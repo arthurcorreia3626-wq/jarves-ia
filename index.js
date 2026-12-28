@@ -5,7 +5,42 @@ import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFa
 import { startScheduler } from './scheduler.js';
 import zlib from 'node:zlib';
 const app = express();
-app.use(express.json({limit:'10mb'}));
+// ===== v98 seguranca/estabilidade (proposta do Manus revisada, em etapas) =====
+// Headers basicos, limite de tamanho, rate limit por IP, bloqueio de POST de
+// outra origem (CSRF) e token opcional: se JARVES_TOKEN existir no Render,
+// rotas de memoria/tarefas/rotinas exigem o header x-jarves-token. Sem a
+// variavel, nada muda pro Senhor Chefe (nao inventamos credencial).
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+  res.set({'X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Referrer-Policy':'no-referrer','Permissions-Policy':'microphone=(self), camera=(self), geolocation=(self)'});
+  next();
+});
+app.use(express.json({limit:'4mb'}));
+const _limites=new Map();
+function limiteRequisicoes(maxPorMinuto){
+  return (req,res,next)=>{
+    const ip=String(req.headers['x-forwarded-for']||req.ip||'local').split(',')[0].trim();
+    const chave=req.path+':'+ip; const agora=Date.now();
+    const lista=(_limites.get(chave)||[]).filter(t=>agora-t<60000);
+    if(lista.length>=maxPorMinuto) return res.status(429).json({error:'calma, Senhor Chefe: pedidos demais num minuto só. Espera um pouquinho e tenta de novo.'});
+    lista.push(agora); _limites.set(chave,lista);
+    if(_limites.size>500)_limites.delete(_limites.keys().next().value);
+    next();
+  };
+}
+function mesmaOrigem(req,res,next){
+  const origem=req.headers.origin;
+  if(req.method==='POST'&&origem){
+    try{ if(new URL(origem).host!==req.headers.host) return res.status(403).json({error:'pedido de outra origem bloqueado'}); }catch(e){ return res.status(403).json({error:'origem invalida'}); }
+  }
+  next();
+}
+function tokenOpcional(req,res,next){
+  const token=process.env.JARVES_TOKEN;
+  if(token && req.headers['x-jarves-token']!==token) return res.status(401).json({error:'token da Jarves obrigatorio nesta rota'});
+  next();
+}
+app.use(mesmaOrigem);
 app.use(express.static(new URL('./public', import.meta.url).pathname));
 
 // Icone PNG da Jarves gerado no servidor (192/512): o Chrome so libera "instalar app"
@@ -772,6 +807,7 @@ function comandoHolo(v,t){
 function comandoManos(v,t){
  const NL=String.fromCharCode(10);
  const feito=[
+  'Segurança e estabilidade (v98, proposta do Manus revisada): limite de pedidos por minuto, bloqueio de pedido de outra origem, foto com limite de tamanho/tipo, memória gravada de forma atômica com backup (não corrompe se cair no meio), tarefas com status, diagnóstico em /diagnostico e testes com npm test; estrutura de contas pronta pra OAuth oficial sem guardar senha',
   'Palco desenha mais objetos de verdade (v98): “criar um avião”, “criar um barco”, “criar uma geladeira”, “criar uma tv” e “criar um ventilador” montam o desenho peça por peça no palco grande (antes avião/barco viravam cubo genérico); conversa segue na telinha pequena',
   'Conversa com Gemini treinada: reconhece Arthur Correia Pereira, o Senhor Chefe, como criador e dono',
   'Voz masculina de mordomo do servidor (Gemini TTS, voz Charon): a página toca o áudio gerado no servidor, sem depender da voz feminina do aparelho; fallback automático pra voz do aparelho sem internet/falha; “voz masculina” liga a do servidor, “voz do aparelho” volta pra do celular, “testar voz” fala frase de teste',
@@ -3008,6 +3044,15 @@ document.getElementById('foto').onclick=()=>document.getElementById('arq').click
 let p;addEventListener('appinstalled',()=>{try{localStorage.setItem('jarves-instalada','sim')}catch(e){}const b=document.getElementById('install');if(b)b.style.display='none'});addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;document.getElementById('install').style.display='block'});document.getElementById('install').onclick=()=>p&&p.prompt();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script></body></html>`));
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 app.get('/health', (req,res)=>res.json({ok:true,versao:'v98',criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas'}));
+// Diagnostico honesto (v98): o que esta de pe, sem expor chave nem dado sensivel.
+app.get('/diagnostico', limiteRequisicoes(30), (req,res)=>{
+  const m=getMemory();
+  res.json({versao:'v98',servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:process.env.JARVES_DB_URL?'banco configurado':'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura)'},seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},contas:'nenhuma conectada ainda (OAuth oficial, com aprovacao do Senhor Chefe, sem guardar senha)'});
+});
+// Estrutura pronta pras contas (v98): lista o que pode conectar via OAuth
+// oficial quando o Senhor Chefe autorizar na tela do servico. Nenhuma senha
+// guardada, nada publicado sem aprovacao, acesso revogavel no servico.
+app.get('/contas', limiteRequisicoes(30), (req,res)=>res.json({conectadas:[],disponiveis:['google','youtube','instagram'],regra:'conectar so pela tela oficial do servico (OAuth), sem senha na Jarves; publicar/enviar so com aprovacao do Senhor Chefe; revogar a qualquer hora no servico'}));
 
 // Voz masculina de mordomo gerada no servidor (Gemini TTS, voz Charon): o aparelho
 // do Senhor Chefe so tinha voz feminina pt-BR, entao a voz nao depende mais dele.
@@ -3021,7 +3066,7 @@ function _wavDePcm(pcm, rate){
   h.write('data',36); h.writeUInt32LE(pcm.length,40);
   return Buffer.concat([h,pcm]);
 }
-app.post('/voz', async (req,res)=>{
+app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
   try{
     let texto = String((req.body||{}).text || (req.body||{}).texto || '').replace(/\s+/g,' ').trim().slice(0,600);
     if(!texto) return res.status(400).json({error:'manda o texto pra eu falar, Senhor Chefe'});
@@ -3072,18 +3117,18 @@ app.use((req,res,next)=>{
   res.json=(obj)=>{if(res.statusCode<400){if(_reqVistos.size>=200)_reqVistos.delete(_reqVistos.keys().next().value);_reqVistos.set(chave,obj);}return orig(obj);};
   next();
 });
-app.get('/memory', (req,res)=>res.json(getMemory()));
-app.post('/memory/fact', (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(addFact(fact)); });
-app.post('/memory/sync', (req,res)=>{ const {facts}=req.body||{}; if(!Array.isArray(facts)) return res.status(400).json({error:'facts obrigatório'}); res.json(syncFacts(facts)); });
-app.post('/memory/forget', (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(forgetFact(fact)); });
-app.post('/task',(req,res)=>{const {item}=req.body||{};if(!item)return res.status(400).json({error:'item obrigatório'});res.json(addPending(item));});
-app.get('/tasks',(req,res)=>res.json({tasks:getMemory().pending.filter(p=>!p.done)}));
-app.get('/results',(req,res)=>res.json({results:(getMemory().results||[]).slice(-20)}));
+app.get('/memory', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(getMemory()));
+app.post('/memory/fact', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(addFact(String(fact).slice(0,500))); });
+app.post('/memory/sync', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {facts}=req.body||{}; if(!Array.isArray(facts)) return res.status(400).json({error:'facts obrigatório'}); res.json(syncFacts(facts)); });
+app.post('/memory/forget', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(forgetFact(fact)); });
+app.post('/task', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {item}=req.body||{};if(!item)return res.status(400).json({error:'item obrigatório'});res.json(addPending(item));});
+app.get('/tasks', limiteRequisicoes(60), tokenOpcional,(req,res)=>res.json({tasks:getMemory().pending.filter(p=>!p.done)}));
+app.get('/results', limiteRequisicoes(60), tokenOpcional,(req,res)=>res.json({results:(getMemory().results||[]).slice(-20)}));
 // Rotinas automaticas (v92): disparam sozinhas todo dia no horario do Senhor Chefe
-app.post('/routine',(req,res)=>{const {hora,item}=req.body||{};if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora||'')||!item)return res.status(400).json({error:'hora HH:MM e item obrigatorios'});res.json(addRoutine(hora,String(item).slice(0,500)));});
-app.get('/routines',(req,res)=>res.json({routines:getMemory().routines||[]}));
-app.post('/routine/remove',(req,res)=>{const {hora,item}=req.body||{};res.json(removeRoutine(hora,item));});
-app.post('/routines/sync',(req,res)=>{const {routines}=req.body||{};if(!Array.isArray(routines))return res.status(400).json({error:'routines obrigatorio'});res.json(syncRoutines(routines));});
+app.post('/routine', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {hora,item}=req.body||{};if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora||'')||!item)return res.status(400).json({error:'hora HH:MM e item obrigatorios'});res.json(addRoutine(hora,String(item).slice(0,500)));});
+app.get('/routines', limiteRequisicoes(60), tokenOpcional,(req,res)=>res.json({routines:getMemory().routines||[]}));
+app.post('/routine/remove', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {hora,item}=req.body||{};res.json(removeRoutine(hora,item));});
+app.post('/routines/sync', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {routines}=req.body||{};if(!Array.isArray(routines))return res.status(400).json({error:'routines obrigatorio'});res.json(syncRoutines(routines));});
 const TREINO_JARVES = `Tu é a Jarves, a IA pessoal criada para Arthur Correia Pereira.
 FATOS PERMANENTES (nunca contradiga):
 - Teu criador e dono é Arthur Correia Pereira, chamado de Senhor Chefe. Ele te criou/mandou criar e é teu dono. Nunca diga que foi criada pela OpenAI, Google ou outra empresa, e nunca diga que não tem dono. O Gemini é só o motor/cérebro que tu usa; a Jarves é do Senhor Chefe.
@@ -3181,12 +3226,16 @@ function comFontes(texto,fontes){
   if(!fontes||!fontes.length)return texto;
   return texto+'\n\n🔎 Fontes:\n'+fontes.map((f,i)=>(i+1)+'. '+f.titulo+' — '+f.url).join('\n');
 }
-app.post('/chat', async (req,res)=>{
+app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
   try{
     const body = req.body||{};
-    const text = body.text || body.message || body.mensagem || '';
+    const text = String(body.text || body.message || body.mensagem || '').slice(0,4000);
     const {imageBase64, mimeType} = body;
     if(!text && !imageBase64) return res.status(400).json({error:'manda um texto, Senhor Chefe'});
+    if(imageBase64){
+      if(!/^image\/(jpeg|png|webp|gif)$/.test(String(mimeType||'image/jpeg'))) return res.status(400).json({error:'esse tipo de imagem eu nao aceito, Senhor Chefe (manda jpg ou png)'});
+      if(String(imageBase64).length>3000000) return res.status(413).json({error:'foto grande demais, Senhor Chefe (passou de ~2MB). Manda uma menor que eu olho.'});
+    }
     const dono = !imageBase64 && respostaDono(text);
     if(dono){ addLog(`chat dono: ${text}`); return res.json({reply:dono}); }
     if(!imageBase64 && (body.pesquisar===true || querPesquisa(text))){
