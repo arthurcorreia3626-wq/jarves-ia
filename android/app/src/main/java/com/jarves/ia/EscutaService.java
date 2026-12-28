@@ -80,8 +80,11 @@ public class EscutaService extends Service implements RecognitionListener {
                 Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                 i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
-                i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-                i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+                i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                i.putExtra("android.speech.extra.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 900);
+                i.putExtra("android.speech.extra.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 700);
+                i.putExtra("android.speech.extra.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 400);
                 reconhecedor.startListening(i);
             } catch (Exception e) {
                 handler.postDelayed(ouvir, 1500);
@@ -179,7 +182,14 @@ public class EscutaService extends Service implements RecognitionListener {
 
     public void onResults(Bundle results) {
         ArrayList<String> lista = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (lista != null && !lista.isEmpty()) tratarFala(lista.get(0));
+        if (lista != null && !lista.isEmpty()) {
+            String escolhida = lista.get(0);
+            for (String alt : lista) {
+                String n = normalizar(alt);
+                if ((n.contains("jarves") || n.contains("jarvis")) && !normalizar(escolhida).contains("jarv")) escolhida = alt;
+            }
+            tratarFala(escolhida);
+        }
         else handler.postDelayed(ouvir, 300);
     }
 
@@ -195,7 +205,18 @@ public class EscutaService extends Service implements RecognitionListener {
     public void onRmsChanged(float rmsdB) { }
     public void onBufferReceived(byte[] buffer) { }
     public void onEndOfSpeech() { }
-    public void onPartialResults(Bundle partialResults) { }
+    public void onPartialResults(Bundle partialResults) {
+        // v96: parcial acorda mais cedo (vibra) sem executar frase cortada;
+        // o comando só roda no resultado final, que chega mais rápido com
+        // o silêncio de fechamento menor configurado no ouvir.
+        try {
+            ArrayList<String> lista = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (lista != null && !lista.isEmpty()) {
+                String fala = normalizar(lista.get(0));
+                if (!aguardandoComando && (fala.contains("jarves") || fala.contains("jarvis"))) vibrar();
+            }
+        } catch (Exception ignored) { }
+    }
     public void onEvent(int eventType, Bundle params) { }
 
     private void criarCanal() {
