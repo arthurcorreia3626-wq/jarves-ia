@@ -1,17 +1,1 @@
-{
-  "name": "projeto-gemini",
-  "version": "0.117.0",
-  "type": "module",
-  "scripts": {
-    "start": "node index.js",
-    "dev": "node --watch index.js",
-    "test": "node --check index.js && node --check memory.js && node testes.mjs",
-    "build": "node --check index.js && node --check memory.js && echo build ok: servidor e memoria com sintaxe valida"
-  },
-  "dependencies": {
-    "@google/genai": "latest",
-    "express": "latest",
-    "node-cron": "latest",
-    "dotenv": "latest"
-  }
-}
+{"dependencies":{"@google/genai":"latest","dotenv":"latest","express":"latest","node-cron":"latest"},"name":"projeto-gemini","scripts":{"build":"node --check index.js && node --check memory.js && echo build ok: servidor e memoria com sintaxe valida","dev":"node --watch index.js","start":"node index.js","test":"node --check index.js && node --check memory.js && node testes.mjs"},"type":"module","version":"0.118.0"}
