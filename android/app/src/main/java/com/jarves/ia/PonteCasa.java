@@ -28,8 +28,8 @@ import java.util.concurrent.TimeUnit;
 // de tempos em tempos: "rodando" enquanto varre, ou um JSON com os aparelhos
 // achados [{"ip":"192.168.0.10","portas":[80,8080],"roteador":false}].
 // Varre a faixa /24 do proprio IP testando as portas comuns de painel/TV/
-// camera. Nao guarda senha, nao comanda nada: quem decide a permissao por
-// aparelho e o Senhor Chefe, na pagina (cada achado nasce bloqueado).
+// camera. Nao guarda senha, nao comanda nada: a aprovacao geral do Senhor Chefe
+// e conferida na pagina (bloqueio manual de um aparelho vence a geral).
 public class PonteCasa {
     private final Context ctx;
     private volatile String resultado = "";
@@ -78,6 +78,18 @@ public class PonteCasa {
             loja.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(loja);
             return "nao-instalado";
+        } catch (Exception e) {
+            return "erro";
+        }
+    }
+
+    // v138: estado do app oficial da casa sem abrir nada. A pagina usa
+    // no painel/fluxo "conectar casa tudo" (Mibo Smart / Google Home).
+    @JavascriptInterface
+    public String appInstalado(String pacote) {
+        try {
+            if (pacote == null || !pacote.matches("[A-Za-z0-9_.]+")) return "erro";
+            return ctx.getPackageManager().getLaunchIntentForPackage(pacote) != null ? "sim" : "nao";
         } catch (Exception e) {
             return "erro";
         }
