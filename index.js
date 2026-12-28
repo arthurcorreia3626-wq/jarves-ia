@@ -767,8 +767,10 @@ function comandoManos(v,t){
   'Comandos: abrir apps/sites, mapa, ligar, alarme, que horas/que dia, pesquisar',
   'Código do dono e digital (WebAuthn) no celular dele; modo visita',
   'Instalável pela página (manifest + service worker), ícone na tela inicial',
+  'Retry seguro sem duplicar (v97): se a ligação cair no meio de um pedido (chat, tarefa, rotina, memória), a página tenta de novo com o mesmo código e o servidor devolve a resposta guardada sem executar duas vezes; app Android reconecta sozinho com espera crescente (1s a 30s, até 6 tentativas) quando o servidor está acordando',
+  'Atualização automática (v96): ao abrir, a página compara a versão dela com a do servidor e avisa se tem versão nova; “atualizar jarves” limpa o cache velho e recarrega sem apagar memória/notas/lista',
   'Ligar/desligar aparelho permitido (v95): “ligar tv”/“desligar tv” só se permitido, dentro do app Android no mesmo Wi-Fi — PonteCasa.comandar tenta os comandos locais comuns sem senha (Shelly /relay/0?turn=, Tasmota /cm?cmnd=Power, ESPHome /switch/.../turn_on) e a página só diz que ligou se o aparelho confirmar; bloqueado/não achado/sem app ela avisa o passo único',
-  'Descoberta de aparelhos no Wi-Fi (v94): dentro do app Android, “descobrir aparelhos” varre a rede de casa (portas de painel/TV/câmera), cadastra quem responder com palpite de nome (roteador/camera/tv) e cada um nasce bloqueado — só mexe com permissão por aparelho; pela página ela avisa o passo único (instalar o APK v95)',
+  'Descoberta de aparelhos no Wi-Fi (v94): dentro do app Android, “descobrir aparelhos” varre a rede de casa (portas de painel/TV/câmera), cadastra quem responder com palpite de nome (roteador/camera/tv) e cada um nasce bloqueado — só mexe com permissão por aparelho; pela página ela avisa o passo único (instalar o APK v97)',
   'Rotinas automáticas todo dia (v92): “todo dia às 7h trabalha nisso: …” ela dispara sozinha no servidor no horário (fuso do Senhor Chefe), faz em segundo plano e o resultado aparece ao abrir; “minhas rotinas” lista e “cancela rotina 1” apaga; cópia no aparelho restaura se o Render reiniciar; se o servidor grátis estiver dormindo na hora, ela faz assim que acordar no mesmo dia',
   'Trabalho em segundo plano com aviso ao voltar (v91): “trabalha nisso: …” manda pra fila do servidor, ela faz sozinha com o app fechado e, ao abrir de novo, anuncia os resultados novos na telinha com cena no palco; “resultados” mostra tudo',
  'Criar sem recusa (v90): “crie uma moto” (e criar/montar/desenhar/projetar/fazer qualquer coisa) monta holograma reconhecível peça por peça no palco — moto com rodas, quadro, motor, tanque, guidão, farol, escapamento e banco acendendo um a um; cérebro treinado pra nunca recusar criação por ser física nem tratar como compra',
@@ -776,14 +778,14 @@ function comandoManos(v,t){
   'Palco holográfico grande (v87): tela toda é o palco azul de montagem (grade/piso, anéis HUD, peça central) e a conversa fica em telinha pequena flutuante, minimizável/expansível; “criar/montar X” monta peça por peça com etapas nomeadas uma a uma'
  ];
  const falta=[
-  'App Android: testar o APK v95 no celular do Senhor Chefe (ligar/desligar aparelho permitido + descoberta Wi-Fi + assistente padrão + alarme com app fechado + painel/bolinha/escuta/ler tela com as permissões dele)',
+  'App Android: testar o APK v97 no celular do Senhor Chefe (ligar/desligar aparelho permitido + descoberta Wi-Fi + assistente padrão + alarme com app fechado + painel/bolinha/escuta/ler tela com as permissões dele)',
   'Casa no Wi-Fi: adaptar o comando por marca/modelo quando o aparelho dele não responder aos comandos locais comuns (v95) — TV/câmera/roteador normalmente não ligam por esses comandos; tomada/luz inteligente tipo Shelly/Tasmota/ESPHome sim',
   'Memória permanente no servidor mesmo sem abrir no celular (hoje ela se restaura sozinha ao abrir no aparelho; se limpar o aparelho sem backup, perde)',
   'Conectar nas contas dele (Shopee, Instagram, YouTube, Gmail) pra agir sozinha em segundo plano como o Muse',
   'Outras pessoas entrarem pela conta Google, com aprendizado contínuo por pessoa',
   'Registrar a digital no celular do Senhor Chefe (ele fala “minha digital” na Jarves)'
  ];
- const prox='Próximo passo: ele instalar o APK v95, no Wi-Fi de casa falar “descobrir aparelhos”, “permitir nome” e “ligar nome”; depois memória permanente no servidor.';
+ const prox='Próximo passo: ele instalar o APK v97, no Wi-Fi de casa falar “descobrir aparelhos”, “permitir nome” e “ligar nome”; depois memória permanente no servidor.';
  if(t==='teu progresso'||t==='seu progresso'||t==='quantos por cento'||t==='porcentagem'||t==='quanto falta pra ficar pronta'){
   return '📊 Meu progresso honesto, Senhor Chefe: conversa e comandos da página estão fortes ('+feito.length+' frentes prontas), mas ainda não sou o app Android nem ajo sozinha nas tuas contas. Estimativa de antes: 4 a 8 semanas pra ficar bem completa. Fala “pacote pros manos” que eu listo feito e falta.';
  }
@@ -903,7 +905,7 @@ async function sincronizarMemoria(auto){
 // Se o servidor tiver versao maior, avisa na telinha. "atualizar jarves"
 // limpa o cache do service worker e recarrega buscando a pagina nova,
 // sem apagar memoria, notas, lista nem nada guardado no aparelho.
-const VERSAO_JARVES='v96';
+const VERSAO_JARVES='v97';
 function numeroVersao(x){const n=parseInt(String(x||'').replace(/[^0-9]/g,''),10);return isNaN(n)?0:n}
 async function versaoDoServidor(){
  try{const r=await fetch('/health?ts='+Date.now(),{cache:'no-store'});if(!r.ok)return null;const j=await r.json();return j.versao||null}catch(e){return null}
@@ -931,6 +933,32 @@ async function comandoAtualizar(v,t){
  setTimeout(function(){try{location.href='/?atualizada='+Date.now()}catch(e){}},900);
  return '🔄 Atualizando, Senhor Chefe: limpei o cache velho e vou recarregar buscando a Jarves '+(srv||VERSAO_JARVES)+' do servidor.'+NL+'Tua memória, notas, lista, contas e conversa guardada NÃO são apagadas — só a página velha sai.';
 }
+
+// ===== v97 fecho: retry seguro sem duplicar =====
+// POST pra /chat, /task, /routine e /memory/fact ganha um codigo unico
+// (requestId). Se a ligacao cair no meio, tenta de novo 1 vez com o MESMO
+// codigo: o servidor reconhece e devolve a resposta guardada, sem criar
+// tarefa/rotina/memoria duas vezes nem cobrar o Gemini de novo.
+(function(){
+ const fetchOriginal=window.fetch.bind(window);
+ const rotasSeguras={'/chat':1,'/task':1,'/routine':1,'/memory/fact':1};
+ function novoCodigo(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+ window.fetch=async function(url,opcoes){
+  try{
+   const rota=typeof url==='string'?url.split('?')[0]:'';
+   if(opcoes&&opcoes.method==='POST'&&rotasSeguras[rota]&&typeof opcoes.body==='string'){
+    const corpo=JSON.parse(opcoes.body);
+    if(!corpo.requestId){
+     corpo.requestId=novoCodigo();
+     const op2=Object.assign({},opcoes,{body:JSON.stringify(corpo)});
+     try{return await fetchOriginal(url,op2)}
+     catch(e){await new Promise(function(r){setTimeout(r,1200)});return await fetchOriginal(url,op2)}
+    }
+   }
+  }catch(e){}
+  return fetchOriginal(url,opcoes);
+ };
+})();
 function comandoOrcamento(v,t){
  const NL=String.fromCharCode(10);
  const ajuda='🧾 Orçamento pronto, Senhor Chefe (offline): fala “orçamento vídeo de divulgação 150; capa do vídeo 50” que eu monto com total, sinal de 50%, restante e validade de 7 dias, copio e guardo neste aparelho. Quantidade: “orçamento 3x arte 40; vídeo 150”. “meu orçamento” mostra o último.';
@@ -1194,7 +1222,7 @@ function comandoCasa(v,t){
 
  if(/^(descobrir|procurar|buscar|achar|varrer)\\s+(os\\s+)?aparelhos/.test(tn)||tn==='descobrir casa'||tn==='descobrir wifi'||tn==='descobrir wi-fi'||tn==='descobrir aparelhos da casa'){
   if(!(window.JarvesCasa&&window.JarvesCasa.descobrir)){
-   return '🏠 Descobrir os aparelhos sozinha eu só consigo dentro do meu app Android (jarves-v97.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não enxergo tua rede.'+NL+'Passo único: instala o APK v95, abre ele no Wi-Fi de casa e fala “descobrir aparelhos”.'+NL+'Cadastrar na mão segue valendo aqui: “aparelho tv 192.168.0.10”.';
+   return '🏠 Descobrir os aparelhos sozinha eu só consigo dentro do meu app Android (jarves-v97.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não enxergo tua rede.'+NL+'Passo único: instala o APK v97, abre ele no Wi-Fi de casa e fala “descobrir aparelhos”.'+NL+'Cadastrar na mão segue valendo aqui: “aparelho tv 192.168.0.10”.';
   }
   try{window.JarvesCasa.descobrir()}catch(e){return '🏠 Não consegui começar a procura, Senhor Chefe. Confere se o celular tá no Wi-Fi de casa e tenta de novo.'}
   let tentativas=0;
@@ -1271,7 +1299,7 @@ function comandoCasa(v,t){
   if(!x)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Cadastra (“aparelho '+alvo+' 192.168.0.10”) ou, no app, fala “descobrir aparelhos”. Fala “minha casa” pra ver os teus.';
   if(!x.permitido)return '🔒 '+x.nome+' tá bloqueado, Senhor Chefe — eu só mexo com tua permissão, um por um. Fala “permitir '+x.nome+'” que eu libero, aí manda “'+(ligar?'ligar ':'desligar ')+x.nome+'” de novo.';
   if(!(window.JarvesCasa&&window.JarvesCasa.comandar)){
-   return '💡 '+(ligar?'Ligar':'Desligar')+' '+x.nome+' ('+x.endereco+') eu só consigo dentro do meu app Android novo (jarves-v97.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não alcanço teu aparelho.'+NL+'Passo único: instala o APK v95, abre ele no Wi-Fi de casa e fala “'+(ligar?'ligar ':'desligar ')+x.nome+'”. Ele já tá ✅ permitido.';
+   return '💡 '+(ligar?'Ligar':'Desligar')+' '+x.nome+' ('+x.endereco+') eu só consigo dentro do meu app Android novo (jarves-v97.apk), no mesmo Wi-Fi da casa, Senhor Chefe — pela página eu não alcanço teu aparelho.'+NL+'Passo único: instala o APK v97, abre ele no Wi-Fi de casa e fala “'+(ligar?'ligar ':'desligar ')+x.nome+'”. Ele já tá ✅ permitido.';
   }
   try{window.JarvesCasa.comandar(x.endereco,ligar?'ligar':'desligar')}catch(e){return '💡 Não consegui mandar o comando pra '+x.nome+', Senhor Chefe. Confere se o celular tá no Wi-Fi de casa e tenta de novo.'}
   let tent=0;
@@ -1834,7 +1862,7 @@ async function comandoStatus(v,t){
  try{if(navigator.getBattery){const b=await navigator.getBattery();bateria=String.fromCharCode(10)+'🔋 Bateria do aparelho: '+Math.round(b.level*100)+'%'+(b.charging?' (carregando)':'')}}catch(e){}
  const NL=String.fromCharCode(10);
  return '📟 Meu status, Senhor Chefe:'+NL+
- '⚙️ Jarves v96 · criador e dono: Arthur Correia Pereira, o Senhor Chefe'+NL+
+ '⚙️ Jarves v97 · criador e dono: Arthur Correia Pereira, o Senhor Chefe'+NL+
  '🌐 Servidor: '+servidor+NL+'💸 Custo: só rotas grátis — Claude removido a teu pedido, nada pago'+NL+
  '📶 Internet neste aparelho: '+(navigator.onLine?'ligada':'desligada (o básico offline continua)')+NL+
  '📱 App Android de verdade: fala “app android” — o APK v85 da Jarves já está compilado (🤖 assistente padrão do celular + ⏰ alarme toca com o app fechado + bolinha abre painel por cima de qualquer tela sem interromper + escuta “Jarves” com o app fechado + 🖥️ ler tela de outros apps com a tua permissão em Acessibilidade), com o passo único pra instalar no teu celular.'+NL+'👂 Escuta “Jarves”: “ativar escuta” liga o microfone enquanto eu estiver aberta — fala “Jarves” que minha bolinha acende, eu pergunto “O que manda, Senhor Chefe?” e executo o que tu falar em seguida (também vale “Jarves, que horas são” numa frase só). “desativar escuta” desliga. “ler minha tela” lê a tela com tua permissão na hora. Honesto: com o app fechado, bolinha sobre outros apps e ler tela de outros apps só no app Android de verdade, com tuas permissões.'+NL+'📱 App Android (APK v85): compilado e assinado ✅ — 🤖 assistente padrão (fala “assistente padrão” dentro do app) + ⏰ alarme com app fechado (despertador do Android, reagenda ao reiniciar) + bolinha abre PAINEL por cima de qualquer tela sem sair do app + escuta “Jarves” com app fechado executando no painel + ler tela de outros apps (Acessibilidade, só quando tu toca); fala “app android” pro passo de instalar'+NL+
