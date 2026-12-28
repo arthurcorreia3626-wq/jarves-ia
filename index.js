@@ -1149,6 +1149,7 @@ function comandoCasa(v,t){
  const tn=norm(t);
  function ler(){try{const a=JSON.parse(localStorage.getItem('jarves-casa')||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
  function salvar(a){try{localStorage.setItem('jarves-casa',JSON.stringify(a.slice(-100)))}catch(e){}}
+ function achar(a,alvo){return a.find(function(y){return norm(y.nome)===alvo})||a.find(function(y){return norm(y.nome).indexOf(alvo)>=0})}
  const ajuda='🏠 Casa no Wi-Fi, Senhor Chefe: cadastra cada aparelho com o endereço dele na tua rede e eu só mexo com tua permissão, um por um.'+NL+'• Cadastrar: “aparelho tv 192.168.0.10” (o endereço tu vê no app do roteador ou nas configurações do aparelho).'+NL+'• Ver: “minha casa” lista tudo e quem tá permitido.'+NL+'• Permissão: “permitir tv” libera · “bloquear tv” trava de novo.'+NL+'• Abrir o painel dele: “abrir aparelho tv” (só se tiver permitido e tu tiver no mesmo Wi-Fi).'+NL+'• Apagar: “apaga aparelho tv”.'+NL+'• Ligar/desligar: “ligar tv” / “desligar tv” (só permitido, dentro do app Android v95, mesmo Wi-Fi — tento os comandos locais comuns de tomada/luz inteligente).'+NL+'• Descobrir sozinha: “descobrir aparelhos” dentro do app Android (v94), no mesmo Wi-Fi — eu varro a rede, cadastro quem responder e cada um nasce 🔒 bloqueado.'+NL+'Honesto: eu não guardo senha de aparelho nenhum e só mexo com tua permissão, um por um.';
  if(tn==='casa'||tn==='ajuda casa'||tn==='casa wifi'||tn==='aparelhos')return ajuda;
 
@@ -1217,7 +1218,7 @@ function comandoCasa(v,t){
  if(m){
   const liberar=/^(permitir|liberar|autorizar)$/.test(m[1]);
   const alvo=m[2].trim();const a=ler();
-  const i=a.findIndex(function(x){return norm(x.nome).indexOf(alvo)>=0});
+  const _x=achar(a,alvo);const i=_x?a.indexOf(_x):-1;
   if(i<0)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Fala “minha casa” pra ver os cadastrados.';
   a[i].permitido=liberar;salvar(a);
   return liberar?'✅ Permitido, Senhor Chefe: agora eu posso mexer em '+a[i].nome+' ('+a[i].endereco+'). Pra abrir o painel dele no mesmo Wi-Fi: “abrir aparelho '+a[i].nome+'”. Travar de novo: “bloquear '+a[i].nome+'”.':'🔒 Bloqueado, Senhor Chefe: não mexo mais em '+a[i].nome+' até tu falar “permitir '+a[i].nome+'”.';
@@ -1227,7 +1228,7 @@ function comandoCasa(v,t){
  if(m&&!/^(alarme|escuta|voz|holograma|foco|para\\s|pro\\s)/.test(m[2])){
   const ligar=/^(ligar|liga|acender|acende)$/.test(m[1]);
   const alvo=m[2].trim();const a=ler();
-  const x=a.find(function(y){return norm(y.nome).indexOf(alvo)>=0});
+  const x=achar(a,alvo);
   if(!x)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Cadastra (“aparelho '+alvo+' 192.168.0.10”) ou, no app, fala “descobrir aparelhos”. Fala “minha casa” pra ver os teus.';
   if(!x.permitido)return '🔒 '+x.nome+' tá bloqueado, Senhor Chefe — eu só mexo com tua permissão, um por um. Fala “permitir '+x.nome+'” que eu libero, aí manda “'+(ligar?'ligar ':'desligar ')+x.nome+'” de novo.';
   if(!(window.JarvesCasa&&window.JarvesCasa.comandar)){
@@ -1250,7 +1251,7 @@ function comandoCasa(v,t){
  m=/^(?:abrir|abre)\s+aparelho\s+(.+)$/.exec(tn);
  if(m){
   const alvo=m[1].trim();const a=ler();
-  const x=a.find(function(y){return norm(y.nome).indexOf(alvo)>=0});
+  const x=achar(a,alvo);
   if(!x)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Cadastra assim: “aparelho '+alvo+' 192.168.0.10”.';
   if(!x.permitido)return '🔒 '+x.nome+' tá bloqueado, Senhor Chefe — eu só mexo com tua permissão. Fala “permitir '+x.nome+'” que eu libero.';
   window.open('http://'+x.endereco,'_blank');
@@ -1259,7 +1260,7 @@ function comandoCasa(v,t){
  m=/^(?:apaga|apagar|remove|remover|esquece)\\s+aparelho\\s+(.+)$/.exec(tn);
  if(m){
   const alvo=m[1].trim();const a=ler();
-  const i=a.findIndex(function(x){return norm(x.nome).indexOf(alvo)>=0});
+  const _x=achar(a,alvo);const i=_x?a.indexOf(_x):-1;
   if(i<0)return '🏠 Não achei aparelho “'+alvo+'”, Senhor Chefe. Fala “minha casa” pra ver os cadastrados.';
   const x=a.splice(i,1)[0];salvar(a);
   return '🏠 Apaguei o aparelho '+x.nome+', Senhor Chefe. Sobraram '+a.length+' na tua casa.';
