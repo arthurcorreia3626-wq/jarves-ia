@@ -84,27 +84,48 @@ export function checkRoutines(hoje,horaAtual){ const d=load(); const disparadas=
 const DB_URL=(process.env.JARVES_DB_URL||'').replace(/\/+$/,'');
 const DB_TOKEN=process.env.JARVES_DB_TOKEN||'';
 let _dbUltimoEnvio='',_dbUltimaLeitura='',_dbUltimoErro='',_dbTimer=null,_dbEnviando=false;
+let _dbPendente=null,_dbTentativas=0,_dbProximaTentativa='';
 function bancoConfigurado(){ return !!(DB_URL&&DB_TOKEN); }
 export function bancoRemotoStatus(){
   return {configurado:bancoConfigurado(),ultimoEnvio:_dbUltimoEnvio||null,
-    ultimaLeitura:_dbUltimaLeitura||null,ultimoErro:_dbUltimoErro||null};
+    ultimaLeitura:_dbUltimaLeitura||null,ultimoErro:_dbUltimoErro||null,
+    pendente:!!_dbPendente||_dbEnviando,tentativas:_dbTentativas,
+    proximaTentativa:_dbProximaTentativa||null};
 }
-function agendarEnvioRemoto(d){
+function agendarEnvioRemoto(d,esperaMs=1200){
   if(!bancoConfigurado())return;
+  // v140: guarda sempre a gravacao mais nova. Se um envio estiver em curso,
+  // ele termina e o proximo leva esta versao, sem perder a ultima alteracao.
+  _dbPendente=JSON.parse(JSON.stringify(d));
+  if(_dbEnviando)return;
   clearTimeout(_dbTimer);
-  _dbTimer=setTimeout(()=>{ enviarBancoRemoto(d).catch(()=>{}); },1500);
+  _dbProximaTentativa=new Date(Date.now()+esperaMs).toISOString();
+  _dbTimer=setTimeout(()=>{ enviarBancoRemoto().catch(()=>{}); },esperaMs);
 }
-async function enviarBancoRemoto(d){
-  if(!bancoConfigurado()||_dbEnviando)return;
-  _dbEnviando=true;
+async function enviarBancoRemoto(){
+  if(!bancoConfigurado()||_dbEnviando||!_dbPendente)return;
+  const d=_dbPendente; _dbPendente=null; _dbEnviando=true;
+  _dbProximaTentativa='';
   try{
     const r=await fetch(DB_URL+'/set/jarves-memoria',{method:'POST',
       headers:{Authorization:'Bearer '+DB_TOKEN,'Content-Type':'text/plain'},
       body:JSON.stringify(d),signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw new Error('HTTP '+r.status);
-    _dbUltimoEnvio=new Date().toISOString(); _dbUltimoErro='';
-  }catch(e){ _dbUltimoErro=String((e&&e.message)||e).slice(0,120); }
-  finally{ _dbEnviando=false; }
+    _dbUltimoEnvio=new Date().toISOString(); _dbUltimoErro=''; _dbTentativas=0;
+  }catch(e){
+    _dbUltimoErro=String((e&&e.message)||e).slice(0,120);
+    _dbTentativas++;
+    // Nao descarta: se nada mais novo chegou, tenta esta mesma gravacao.
+    if(!_dbPendente)_dbPendente=d;
+    const espera=Math.min(60000,1000*Math.pow(2,Math.min(_dbTentativas-1,6)));
+    _dbProximaTentativa=new Date(Date.now()+espera).toISOString();
+    clearTimeout(_dbTimer);
+    _dbTimer=setTimeout(()=>{ enviarBancoRemoto().catch(()=>{}); },espera);
+  }
+  finally{
+    _dbEnviando=false;
+    if(_dbPendente&&!_dbUltimoErro)agendarEnvioRemoto(_dbPendente,250);
+  }
 }
 function juntarMemoria(local,remota){
   const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
@@ -130,6 +151,20 @@ function juntarMemoria(local,remota){
   const cgR=remota.contas&&remota.contas.google, cgL=d.contas&&d.contas.google;
   if(cgR&&(!cgL||String(cgR.conectadoEm||'')>String(cgL.conectadoEm||''))){
     if(!d.contas)d.contas={}; d.contas.google=cgR; }
+  // v140: campo novo que so existe no banco nao some no merge (casa, contas,
+  // preferencias futuras). Campo local existente nunca e sobrescrito as cegas.
+  for(const chave of Object.keys(remota)){
+    if(d[chave]===undefined&&chave!=='versaoMemoria')d[chave]=remota[chave];
+  }
+  if(Array.isArray(remota.logs)){
+    if(!Array.isArray(d.logs))d.logs=[];
+    const vistos=new Set(d.logs.map(x=>JSON.stringify(x)));
+    for(const log of remota.logs){
+      const chave=JSON.stringify(log);
+      if(!vistos.has(chave)){ vistos.add(chave); d.logs.push(log); }
+    }
+    if(d.logs.length>200)d.logs=d.logs.slice(-200);
+  }
   d.versaoMemoria=Math.max(d.versaoMemoria||0,remota.versaoMemoria||0);
   return d;
 }
