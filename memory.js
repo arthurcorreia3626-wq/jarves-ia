@@ -24,10 +24,37 @@ function save(d){
 export function getMemory(){ return load(); }
 export function addFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
 export function forgetFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); const antes=d.facts.length; d.facts=d.facts.filter(f=>!String(f.fact).toLowerCase().trim().replace(/\s+/g,' ').includes(k)); save(d); return {removed:antes-d.facts.length,facts:d.facts}; }
-export function addPending(item){ const d=load(); d.pending.push({item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente'}); save(d); return d; }
+export function addPending(item){ const d=load(); const it=String(item).slice(0,500); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
+  // v111: mesma tarefa aberta nao entra duas vezes (retry/toque repetido)
+  if(!d.pending.some(x=>!x.done&&String(x.item).toLowerCase().trim().replace(/\s+/g,' ')===k))
+    d.pending.push({item:it,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
+  save(d); return d; }
+// v111: erro nao vira loop infinito queimando cota — espera crescente e
+// depois de 3 tentativas para e avisa no resultado, sem apagar a tarefa.
+export function failTask(item,erro){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item);
+  if(p){ p.tentativas=(p.tentativas||0)+1; p.ultimoErro=String(erro||'').slice(0,200);
+    if(p.tentativas>=3){ p.done=true; p.status='erro'; p.doneAt=new Date().toISOString();
+      if(!d.results)d.results=[];
+      d.results.push({item,result:'⚠️ Tentei 3 vezes e não consegui terminar agora, Senhor Chefe ('+p.ultimoErro+'). Fala “trabalha nisso: '+item+'” de novo mais tarde que eu retomo.',at:new Date().toISOString(),erro:true});
+    } else { p.status='aguardando'; p.proximaTentativa=new Date(Date.now()+p.tentativas*5*60000).toISOString(); } }
+  save(d); return d; }
+// v111: aparelho guarda copia da fila+resultados e restaura o servidor se o
+// Render reiniciar (disco gratis apaga). Junta sem duplicar; resultado
+// pronto no aparelho fecha a pendente igual no servidor.
+export function syncTasks(pendentes,resultados){ const d=load(); if(!d.results)d.results=[];
+  const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
+  let added=0;
+  for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
+    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString())}); added++; }
+    const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} }
+  for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
+    if(d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue;
+    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:'pendente',tentativas:0}); added++; } }
+  if(d.results.length>60)d.results=d.results.slice(-60);
+  save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20)}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
-export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; d.results.push({item,result,at:new Date().toISOString()}); save(d); return d; }
+export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
 export function syncFacts(facts){ const d=load(); const chave=x=>String(x).toLowerCase().trim().replace(/\s+/g,' '); const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0; for(const bruto of (facts||[]).slice(0,200)){ const fact=String(bruto||'').trim().slice(0,500); const k=chave(fact); if(fact&&!vistos.has(k)){ vistos.add(k); d.facts.push({fact,at:new Date().toISOString()}); added++; } } save(d); return {added,facts:d.facts}; }
 
