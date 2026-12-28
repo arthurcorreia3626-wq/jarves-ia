@@ -10,6 +10,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -29,6 +32,8 @@ public class PonteCasa {
     private final Context ctx;
     private volatile String resultado = "";
     private volatile boolean rodando = false;
+    private volatile String resultadoComando = "";
+    private volatile boolean comandando = false;
 
     private static final int[] PORTAS = {80, 8080, 443, 554, 8008, 8443, 9000, 7000};
 
@@ -56,6 +61,56 @@ public class PonteCasa {
     @JavascriptInterface
     public String resultado() {
         return rodando ? "rodando" : resultado;
+    }
+
+
+    // v95: ligar/desligar aparelho PERMITIDO (a permissao e conferida na
+    // pagina antes de chamar). Tenta os comandos locais comuns sem senha:
+    // Shelly, Tasmota e ESPHome. So confirma "ok:<rota>" se o aparelho
+    // responder 2xx; senao "sem-confirmacao". Nao guarda senha nenhuma.
+    @JavascriptInterface
+    public String comandar(final String endereco, final String acao) {
+        if (comandando) return "rodando";
+        comandando = true;
+        resultadoComando = "rodando";
+        new Thread(new Runnable() {
+            public void run() {
+                try { resultadoComando = executar(endereco, "ligar".equals(acao)); }
+                catch (Exception e) { resultadoComando = "sem-confirmacao"; }
+                finally { comandando = false; }
+            }
+        }).start();
+        return "iniciando";
+    }
+
+    @JavascriptInterface
+    public String resultadoComando() {
+        return comandando ? "rodando" : resultadoComando;
+    }
+
+    private String executar(String endereco, boolean ligar) {
+        String host = endereco == null ? "" : endereco.trim();
+        if (!host.matches("[A-Za-z0-9.\\-:]+")) return "sem-confirmacao";
+        String[] rotas = {
+            "/relay/0?turn=" + (ligar ? "on" : "off"),
+            "/cm?cmnd=Power%20" + (ligar ? "On" : "Off"),
+            "/switch/relay/turn_" + (ligar ? "on" : "off"),
+            "/rpc/Switch.Set?id=0&on=" + ligar
+        };
+        for (String rota : rotas) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL("http://" + host + rota).openConnection();
+                c.setConnectTimeout(2500);
+                c.setReadTimeout(2500);
+                c.setRequestMethod(rota.startsWith("/switch/") ? "POST" : "GET");
+                int code = c.getResponseCode();
+                try { InputStream in = c.getInputStream(); if (in != null) in.close(); } catch (Exception ignored) {}
+                if (code >= 200 && code < 300) return "ok:" + rota.split("\\?")[0];
+            } catch (Exception ignored) {
+            } finally { if (c != null) c.disconnect(); }
+        }
+        return "sem-confirmacao";
     }
 
     private String meuIp() {
