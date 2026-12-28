@@ -57,6 +57,14 @@ export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toIS
 export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
 export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
+// v131: conta Google conectada via OAuth oficial. Guarda so email/nome e o
+// token de renovacao CIFRADO (quem cifra e o servidor); senha nunca entra.
+export function contaGoogle(){ const d=load(); return (d.contas&&d.contas.google)||null; }
+export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={};
+  d.contas.google={email:String(info.email||'').slice(0,200),nome:String(info.nome||'').slice(0,200),
+    escopos:String(info.escopos||'').slice(0,500),tokenCifrado:String(info.tokenCifrado||''),
+    conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
+export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
 export function syncFacts(facts){ const d=load(); const chave=x=>String(x).toLowerCase().trim().replace(/\s+/g,' '); const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0; for(const bruto of (facts||[]).slice(0,200)){ const fact=String(bruto||'').trim().slice(0,500); const k=chave(fact); if(fact&&!vistos.has(k)){ vistos.add(k); d.facts.push({fact,at:new Date().toISOString()}); added++; } } save(d); return {added,facts:d.facts}; }
 
 // Rotinas automaticas (v92): todo dia no horario, viram tarefa em segundo plano
@@ -118,6 +126,10 @@ function juntarMemoria(local,remota){
   for(const r of (remota.routines||[])){
     if(r&&r.hora&&r.item&&!d.routines.some(x=>chaveRotina(x)===chaveRotina(r)))d.routines.push(r);
   }
+  // v131: conta conectada sobrevive ao reinicio via banco permanente
+  const cgR=remota.contas&&remota.contas.google, cgL=d.contas&&d.contas.google;
+  if(cgR&&(!cgL||String(cgR.conectadoEm||'')>String(cgL.conectadoEm||''))){
+    if(!d.contas)d.contas={}; d.contas.google=cgR; }
   d.versaoMemoria=Math.max(d.versaoMemoria||0,remota.versaoMemoria||0);
   return d;
 }
