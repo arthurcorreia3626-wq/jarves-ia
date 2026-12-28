@@ -59,6 +59,16 @@ export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fac
 export function iniciarTarefa(item){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item);
   if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
   save(d); return d; }
+// v142: cancelar tarefa aberta e refazer tarefa que falhou/espera.
+// Cancelar remove da fila (nao apaga resultado ja pronto); refazer zera
+// tentativas e a espera, pra fila tentar na hora de novo.
+export function cancelTask(item){ const d=load(); const antes=d.pending.length;
+  d.pending=d.pending.filter(x=>x.done||x.item!==item);
+  save(d); return {removed:antes-d.pending.length,tasks:d.pending.filter(x=>!x.done)}; }
+export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.item===item);
+  if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
+  else d.pending.push({item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
+  save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
 export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
 // v131: conta Google conectada via OAuth oficial. Guarda so email/nome e o
