@@ -640,7 +640,7 @@ function montarNoPalco(nome){
  return pecas;
 }
 function desenharCriacao(ctx,cx,cy,esc,t,p){
- if(/\b(moto|motocicleta|motinha)\b/.test(normCena(holoMontagem.nome))&&desenharMoto3D(Date.now())){
+ if(/\\b(moto|motocicleta|motinha)\\b/.test(normCena(holoMontagem.nome))&&desenharMoto3D(Date.now())){
   const total3d=holoMontagem.pecas.length,atual3d=Math.min(total3d-1,Math.floor(p*total3d));
   ctx.font='700 14px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(186,230,253,0.95)';
   ctx.fillText(p<1?'MONTANDO 3D: '+holoMontagem.pecas[atual3d].toUpperCase()+'... '+Math.round(p*100)+'%':holoMontagem.nome.toUpperCase()+' — PRONTO NO PALCO',cx,cy+esc*1.72);
