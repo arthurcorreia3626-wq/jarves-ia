@@ -55,6 +55,10 @@ export function syncTasks(pendentes,resultados){ const d=load(); if(!d.results)d
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20)}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
+// v141: marca a tarefa que esta sendo feita agora (status visivel na fila)
+export function iniciarTarefa(item){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item);
+  if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
+  save(d); return d; }
 export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
 // v131: conta Google conectada via OAuth oficial. Guarda so email/nome e o
