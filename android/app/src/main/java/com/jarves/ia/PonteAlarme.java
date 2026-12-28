@@ -41,7 +41,7 @@ public class PonteAlarme {
     }
 
     @JavascriptInterface
-    public String versaoApp() { return "v85"; }
+    public String versaoApp() { return "v94"; }
 
     @JavascriptInterface
     public String ehAssistentePadrao() {
