@@ -85,6 +85,17 @@ function idTarefaOk(v){ const s=String(v||''); return /^[a-z0-9-]{6,60}$/i.test(
 function acharTarefa(d,item,id){ const i=idTarefaOk(id);
   if(i)return d.pending.find(x=>!x.done&&x.id===i)||null;
   return d.pending.find(x=>!x.done&&x.item===item)||null; }
+// v197: resultado igual de copia diferente NAO e duplicado. Antes a sync e
+// o merge do banco comparavam so texto+comeco do resultado: a 2a copia do
+// mesmo trabalho (rotina de hoje com a de ontem ainda aberta) sumia na
+// restauracao, o resultado de uma copia fechava a outra aberta e o
+// resultado igual da 2a era descartado. Com id dos dois lados, so e a
+// mesma copia se o id for o mesmo; lado antigo sem id casa pelo texto.
+function mesmoResultado(x,item,result,id,grupo){
+  return chaveFato(x.item)===chaveFato(item)
+    &&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)
+    &&(!x.id||!id||x.id===id)
+    &&(!(x.grupo||'')||!(grupo||'')||x.grupo===grupo); }
 function empurrarEtapas(d,lista,quandoOk,rotulo){
   const total=lista.length; const grupo=novoGrupo(); let criadas=0;
   // v186: dedupe era so pelo texto da etapa — pedir o mesmo trabalho de
@@ -135,9 +146,11 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
   const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
   let added=0;
   for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
-    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...(idTarefaOk((bruto||{}).id)?{id:idTarefaOk(bruto.id)}:{}),...((bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40)}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem; v194: id */
-    const _rid=idTarefaOk((bruto||{}).id);
-    const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo))); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
+    const _rid=idTarefaOk((bruto||{}).id), _rgrupo=(bruto||{}).grupo?String(bruto.grupo).slice(0,40):'';
+    if(!d.results.some(x=>mesmoResultado(x,item,result,_rid,_rgrupo))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...(_rid?{id:_rid}:{}),...(_rgrupo?{grupo:_rgrupo}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem; v194: id; v197: resultado igual de outra copia fica */
+    // v197: resultado com id so fecha a copia dele (ou copia antiga sem id);
+    // antes caia no texto e fechava a copia igual aberta de outro trabalho.
+    const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&(!_rid||!x.id)&&k(x.item)===k(item)&&(!_rgrupo||x.grupo===_rgrupo)); if(p){if(_rid&&!p.id)p.id=_rid; p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
     if(!(bruto||{}).grupo&&d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
@@ -153,9 +166,10 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     const _prox=(Number.isFinite(_proxMs)&&_proxMs>Date.now()&&_proxMs<Date.now()+3600000)?new Date(_proxMs).toISOString():'';
     const _status=_st==='parada'?'parada':(_st==='aguardando'&&_prox?'aguardando':(quandoOk?'agendada':'pendente'));
     const _bid=idTarefaOk((bruto||{}).id);
-    const _existe=(_bid?d.pending.find(x=>!x.done&&x.id===_bid&&k(x.item)===k(item)):null) /* v194: id igual com texto diferente e copia quebrada, entra como tarefa nova */||d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)));
+    const _existe=(_bid?d.pending.find(x=>!x.done&&x.id===_bid&&k(x.item)===k(item)):null) /* v194: id igual com texto diferente e copia quebrada, entra como tarefa nova */||d.pending.find(x=>!x.done&&(!_bid||!x.id)&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40))); /* v197: texto igual com id diferente e outra copia aberta, nao funde — antes a 2a copia sumia na restauracao */
     if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; const _idNovo=(_bid&&!d.pending.some(x=>x.id===_bid))?_bid:novoIdTarefa(); d.pending.push({id:_idNovo,item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } /* v194: id da copia do aparelho sobrevive; id repetido de outra tarefa ganha id novo */
-    else { if(_status==='parada'&&_existe.status!=='fazendo')_existe.status='parada';
+    else { if(_bid&&!_existe.id)_existe.id=_bid; /* v197: copia antiga sem id adota o id da copia do aparelho */
+      if(_status==='parada'&&_existe.status!=='fazendo')_existe.status='parada';
       if(_status==='aguardando'&&_existe.status==='pendente'){ _existe.status='aguardando'; _existe.proximaTentativa=_prox; }
       if(_tent>(_existe.tentativas||0))_existe.tentativas=_tent; } }
   /* v193: cadeia de etapas nao trava apos reinicio. A copia do aparelho so
@@ -228,7 +242,7 @@ export function addPendingEtapas(etapas,quando){
 }
 export function completeTask(item,result,id){ const d=load(); const p=acharTarefa(d,item,id);
   if(idTarefaOk(id)&&!p)return {cancelada:true}; /* v194: ele cancelou enquanto rodava — nao entrega resultado nem fecha a copia igual de outro trabalho */
-  if(p){if(!p.id)p.id=novoIdTarefa(); p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&(x.grupo||'')===((p&&p.grupo)||'')&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString(),...(p&&p.id?{id:p.id}:{}),...(p&&p.grupo?{grupo:p.grupo}:{})}); if(p&&p.grupo&&p.etapa===p.total){
+  if(p){if(!p.id)p.id=novoIdTarefa(); p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>mesmoResultado(x,item,result,p&&p.id,p&&p.grupo)))d.results.push({item,result,at:new Date().toISOString(),...(p&&p.id?{id:p.id}:{}),...(p&&p.grupo?{grupo:p.grupo}:{})}); /* v197: resultado igual da outra copia nao some */ if(p&&p.grupo&&p.etapa===p.total){
     const doGrupo=d.pending.filter(x=>x.grupo===p.grupo).sort((a,b)=>a.etapa-b.etapa);
     if(doGrupo.every(x=>x.done&&x.result)){
       const junto='Trabalho em etapas pronto ('+p.total+'/'+p.total+'), Senhor Chefe:'+doGrupo.map(x=>'\n\n✅ '+x.item+'\n'+String(x.result).slice(0,1500)).join('');
@@ -359,12 +373,12 @@ function juntarMemoria(local,remota){
   for(const p of (remota.pending||[])){
     if(!p||!p.item||lapideTarefa(d,p.item,p.grupo||'',p.at,p.id))continue; // v195
     const _pid=idTarefaOk(p.id);
-    const ex=(_pid?d.pending.find(x=>x.id===_pid):null)||d.pending.find(x=>k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde; v194: pelo id quando tem
+    const ex=(_pid?d.pending.find(x=>x.id===_pid):null)||d.pending.find(x=>(!_pid||!x.id)&&k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde; v194: pelo id quando tem; v197: texto igual com id diferente e outra copia — merge nao funde nem fecha a igual aberta
     if(!ex){ if(!_pid||d.pending.some(x=>x.id===_pid))p.id=novoIdTarefa(); d.pending.push(p); }
-    else if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
+    else { if(_pid&&!ex.id)ex.id=_pid; if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; } }
   }
   for(const r of (remota.results||[])){
-    if(r&&r.item&&r.result&&!d.results.some(x=>k(x.item)===k(r.item)&&String(x.result||'').slice(0,120)===String(r.result).slice(0,120)))d.results.push(r);
+    if(r&&r.item&&r.result&&!d.results.some(x=>mesmoResultado(x,r.item,r.result,r.id,r.grupo)))d.results.push(r); // v197: resultado igual de outra copia fica
   }
   for(const r of (remota.routines||[])){
     if(!r||!r.hora||!r.item||lapideRotina(d,chaveRotina(r),r.at))continue;
