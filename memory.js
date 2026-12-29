@@ -38,9 +38,13 @@ let _seqGrupo=0;
 function novoGrupo(){ return 'etapas-'+Date.now().toString(36)+'-'+(++_seqGrupo).toString(36)+Math.random().toString(36).slice(2,7); }
 function empurrarEtapas(d,lista,quandoOk,rotulo){
   const total=lista.length; const grupo=novoGrupo(); let criadas=0;
+  // v186: dedupe era so pelo texto da etapa — pedir o mesmo trabalho de
+  // novo (ou duas rotinas iguais) fazia a segunda copia nascer incompleta:
+  // etapa igual a de outro grupo aberto era barrada e o grupo novo ficava
+  // sem aquela etapa pra sempre. Grupo e unico (v185), entao cada pedido
+  // entra completo; a fila roda uma copia por vez, na ordem.
   lista.forEach((texto,i)=>{ const item='Etapa '+(i+1)+'/'+total+(rotulo?' ('+rotulo+')':'')+': '+texto;
-    if(!d.pending.some(x=>!x.done&&x.item===item)){
-      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; } });
+      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; });
   return criadas; }
 export function addPending(item,quando){ const d=load(); const it=String(item).slice(0,2000); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
   // v144: tarefa agendada pra hora marcada (uma vez). So aceita horario
@@ -78,12 +82,12 @@ export function syncTasks(pendentes,resultados){ const d=load(); if(!d.results)d
   let added=0;
   for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
     if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString())}); added++; }
-    const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} }
+    const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo))); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
-    if(d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue;
+    if(!(bruto||{}).grupo&&d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
     const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
-    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } }
+    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)))){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } }
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20)}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
@@ -102,11 +106,14 @@ export function cancelTask(item){ const d=load(); const antes=d.pending.length;
   // destravava. Etapas anteriores ja concluidas e resultados ficam.
   const alvo=d.pending.find(x=>!x.done&&x.item===item);
   const canceladas=[];
+  // v186: sai so o alvo (primeira copia aberta) e as seguintes do grupo
+  // dele — antes x.item===item apagava tambem a copia igual de outro
+  // trabalho, que o Senhor Chefe nao cancelou.
   d.pending=d.pending.filter(x=>{ if(x.done)return true;
-    const sai=(x.item===item)||!!(alvo&&alvo.grupo&&x.grupo===alvo.grupo&&x.etapa>=alvo.etapa);
+    const sai=(x===alvo)||!!(alvo&&alvo.grupo&&x.grupo===alvo.grupo&&x.etapa>alvo.etapa);
     if(sai)canceladas.push(x.item); return !sai; });
-  save(d); return {removed:antes-d.pending.length,canceladas,tasks:d.pending.filter(x=>!x.done)}; }
-export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.item===item);
+  save(d); return {removed:antes-d.pending.length,canceladas,grupo:(alvo&&alvo.grupo)||null,tasks:d.pending.filter(x=>!x.done)}; }
+export function retryTask(item){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item)||d.pending.find(x=>x.item===item); // v186: copia aberta primeiro
   if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
     d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;});
   } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
@@ -125,19 +132,18 @@ export function addPendingEtapas(etapas,quando){
   const total=lista.length; const criadas=[];
   lista.forEach((texto,i)=>{
     const item='Etapa '+(i+1)+'/'+total+': '+texto;
-    if(!d.pending.some(x=>!x.done&&x.item===item)){
-      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})});
-      criadas.push(item);
-    }
+    // v186: sem dedupe pelo texto (ver empurrarEtapas) — copia nova completa
+    d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})});
+    criadas.push(item);
   });
   save(d); return {grupo,total,criadas,quando:quandoOk||null,tasks:d.pending.filter(p=>!p.done)};
 }
-export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(p&&p.grupo&&p.etapa===p.total){
+export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&(x.grupo||'')===((p&&p.grupo)||'')&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString(),...(p&&p.grupo?{grupo:p.grupo}:{})}); if(p&&p.grupo&&p.etapa===p.total){
     const doGrupo=d.pending.filter(x=>x.grupo===p.grupo).sort((a,b)=>a.etapa-b.etapa);
     if(doGrupo.every(x=>x.done&&x.result)){
       const junto='Trabalho em etapas pronto ('+p.total+'/'+p.total+'), Senhor Chefe:'+doGrupo.map(x=>'\n\n✅ '+x.item+'\n'+String(x.result).slice(0,1500)).join('');
-      if(!d.results.some(x=>x.item==='Trabalho em etapas ('+p.total+' etapas)'&&String(x.result||'').slice(0,120)===junto.slice(0,120)))
-        d.results.push({item:'Trabalho em etapas ('+p.total+' etapas)',result:junto,at:new Date().toISOString()});
+      if(!d.results.some(x=>x.grupo===p.grupo&&x.item==='Trabalho em etapas ('+p.total+' etapas)'))
+        d.results.push({item:'Trabalho em etapas ('+p.total+' etapas)',result:junto,at:new Date().toISOString(),grupo:p.grupo}); // v186: resumo por grupo
     }
   }
   if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
@@ -229,7 +235,7 @@ function juntarMemoria(local,remota){
   }
   for(const p of (remota.pending||[])){
     if(!p||!p.item)continue;
-    const ex=d.pending.find(x=>k(x.item)===k(p.item));
+    const ex=d.pending.find(x=>k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde
     if(!ex)d.pending.push(p);
     else if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
   }
