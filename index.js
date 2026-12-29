@@ -1,7 +1,8 @@
 import 'dotenv/config';
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
-import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas, getIdempotencyRecord, putIdempotencyRecord } from './memory.js';
+import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas, getIdempotencyRecord, putIdempotencyRecord, rememberEpisode, rememberSemantic, rememberPreference, correctContinuousMemory, recallContinuousMemory } from './memory.js';
+import { extractExplicitMemory } from './memoria-continua.js';
 import { createIdempotencyMiddleware, envInt, financialGuard, googleConfirmationGuard, memoryScope, runGeminiThenGroq, safeErrorMessage, sanitizePromptText } from './backend.js';
 import { startScheduler } from './scheduler.js';
 import zlib from 'node:zlib';
@@ -10,7 +11,7 @@ import { HOLO_ASSETS } from './holo-assets.js';
 import { HOLO_OBJ } from './holo-obj-assets.js';
 import { APK_BASE64, APK_VERSAO } from './apk-assets.js';
 const app = express();
-const VERSAO_JARVES='v207'; // v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
+const VERSAO_JARVES='v208'; // v208: memoria continua episodica/semantica/preferencia/correcao/esquecimento/recuperacao por contexto; v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
 const VERSAO_APK_ATUAL='v176';
 // ===== v98 seguranca/estabilidade =====
 // Headers basicos, limite de tamanho, rate limit por IP, bloqueio de POST de
@@ -4979,7 +4980,7 @@ async function comandoMarcarAgenda(v,t){
   const p=lerPendente();
   if(!p)return '📅 Não tem marca pendente aqui, Senhor Chefe (ou venceu os 10 minutos). Fala primeiro: “marca na agenda amanhã 9h gravar vídeo”, confere a prévia e depois “confirma marca”.';
   try{
-   const r=await fetch('/google/agenda/criar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:p.titulo,inicioISO:p.inicioISO,duracaoMin:60})});
+   const r=await fetch('/google/agenda/criar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:p.titulo,inicioISO:p.inicioISO,duracaoMin:60,confirmacao:'confirma marca'})});
    const j=await r.json();
    if(!j.ok)return '📅 Ainda não marquei, Senhor Chefe: '+j.passo+NL+'A prévia continua guardada por uns minutos — depois do passo, fala “confirma marca” de novo.';
    limparPendente();
@@ -5021,7 +5022,7 @@ async function comandoEnviarEmail(v,t){
   const p=lerPendente();
   if(!p)return '📧 Não tem email pendente aqui, Senhor Chefe (ou venceu os 10 minutos). Fala primeiro: “manda email pra fulano@exemplo.com assunto: oi texto: tudo bem?”, confere a prévia e depois “confirma email”.';
   try{
-   const r=await fetch('/google/gmail/enviar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({para:p.para,assunto:p.assunto,texto:p.texto})});
+   const r=await fetch('/google/gmail/enviar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({para:p.para,assunto:p.assunto,texto:p.texto,confirmacao:'confirma email'})});
    const j=await r.json();
    if(!j.ok)return '📧 Ainda não enviei, Senhor Chefe: '+j.passo+NL+'A prévia continua guardada por uns minutos — depois do passo, fala “confirma email” de novo.';
    limparPendente();
@@ -5056,7 +5057,7 @@ async function comandoCriarDocumento(v,t){
   const p=lerPendente();
   if(!p)return '🗂️ Não tem documento pendente aqui, Senhor Chefe (ou venceu os 10 minutos). Fala primeiro: “cria documento: título | texto”, confere a prévia e depois “confirma documento”.';
   try{
-   const r=await fetch('/google/drive/criar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:p.titulo,texto:p.texto})});
+   const r=await fetch('/google/drive/criar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({titulo:p.titulo,texto:p.texto,confirmacao:'confirma documento'})});
    const j=await r.json();
    if(!j.ok)return '🗂️ Ainda não criei, Senhor Chefe: '+j.passo+NL+'A prévia continua guardada por uns minutos — depois do passo, fala “confirma documento” de novo.';
    limparPendente();
@@ -6850,10 +6851,16 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
     res.status(502).json({error:'voz do servidor indisponivel agora', detalhe:String(ultimoErro&&ultimoErro.message||'').slice(0,200)});
   }catch(e){ res.status(500).json({error:'voz falhou',detalhe:String(e.message||e).slice(0,200)}); }
 });
-app.get('/memory', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(getMemory()));
+app.get('/memory', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const m=structuredClone(getMemory()); if(m.contas&&m.contas.google)delete m.contas.google.tokenCifrado; delete m.idempotency; res.json(m); });
 app.post('/memory/fact', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(addFact(String(fact).slice(0,500),memoryScope(req.body,req.headers))); });
 app.post('/memory/sync', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {facts,esquecidos}=req.body||{}; if(!Array.isArray(facts)) return res.status(400).json({error:'facts obrigatório'}); res.json(syncFacts(facts,Array.isArray(esquecidos)?esquecidos:[],memoryScope(req.body,req.headers))); });
-app.post('/memory/forget', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(forgetFact(fact)); });
+app.post('/memory/forget', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(forgetFact(fact,memoryScope(req.body,req.headers))); });
+app.post('/memory/episode', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(rememberEpisode(req.body||{},memoryScope(req.body,req.headers))));
+app.post('/memory/semantic', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(rememberSemantic(req.body||{},memoryScope(req.body,req.headers))));
+app.post('/memory/preference', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(rememberPreference(req.body||{},memoryScope(req.body,req.headers))));
+app.post('/memory/correct', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(correctContinuousMemory(req.body||{},memoryScope(req.body,req.headers))));
+app.get('/memory/recall', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(recallContinuousMemory(String(req.query.q||req.query.query||''),memoryScope(req.query,req.headers),Number(req.query.limit)||12)));
+app.post('/memory/recall', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(recallContinuousMemory(String((req.body||{}).query||(req.body||{}).q||''),memoryScope(req.body,req.headers),Number((req.body||{}).limit)||12)));
 app.post('/task', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {item,quando}=req.body||{};if(!item)return res.status(400).json({error:'item obrigatório'});const d=addPending(item,quando);setTimeout(()=>trabalharTarefas().catch(()=>{}),10);res.json(d);});
 app.get('/tasks', limiteRequisicoes(60), tokenOpcional,(req,res)=>res.json({tasks:getMemory().pending.filter(p=>!p.done),fila:filaStatus()}));
 app.post('/tasks/sync', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {pending,results,canceladas}=req.body||{};const _sync=syncTasks(Array.isArray(pending)?pending:[],Array.isArray(results)?results:[],Array.isArray(canceladas)?canceladas:[]);setTimeout(()=>trabalharTarefas().catch(()=>{}),10);res.json(_sync);});
@@ -6936,7 +6943,7 @@ async function gerarComPesquisa(textoPedido){
     try{
       const r=await ai.models.generateContent({
         model:modelo,
-        contents:[{role:'user',parts:[{text:'Memória:\n'+summary()+'\n\nSenhor Chefe pediu pesquisa: '+textoPedido+'\n\nPesquisa na internet agora e responde curto e direto em pt-BR: o que achou, número/preço/data quando tiver, e o próximo passo. Não inventa: se não achar, diz que não achou.'}]}],
+        contents:[{role:'user',parts:[{text:'Memória:\n'+summary({},textoPedido)+'\n\nSenhor Chefe pediu pesquisa: '+textoPedido+'\n\nPesquisa na internet agora e responde curto e direto em pt-BR: o que achou, número/preço/data quando tiver, e o próximo passo. Não inventa: se não achar, diz que não achou.'}]}],
         config:{systemInstruction:TREINO_JARVES,tools:[{googleSearch:{}}]}
       });
       const fontes=fontesDaResposta(r);
@@ -6983,7 +6990,7 @@ async function chamarGroq(texto,opts={}){
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+process.env.GROQ_API_KEY},
       body:JSON.stringify({model:GROQ_MODELO,temperature:0.4,max_tokens:opts.maxTokens||500,reasoning_effort:'low',
         messages:[{role:'system',content:TREINO_JARVES+'\nResponde curto, direto e ligeiro em pt-BR, como mordomo do Senhor Chefe.'},
-                  {role:'user',content:opts.bruto?String(texto):'Memória:\n'+summary()+'\n\nSenhor Chefe: '+String(texto).replace(/^groq\s*:\s*/i,'')}]})
+                  {role:'user',content:opts.bruto?String(texto):'Memória:\n'+summary({},texto)+'\n\nSenhor Chefe: '+String(texto).replace(/^groq\s*:\s*/i,'')}]})
     });
     if(!r.ok) throw new Error('groq '+r.status);
     const j=await r.json();
@@ -7032,6 +7039,16 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
     }
     const dono = !imageBase64 && respostaDono(text);
     if(dono){ addLog(`chat dono: ${text}`); return res.json({reply:dono,ia:'local',provider:'local',fallback_used:false,latency_ms:Date.now()-inicio}); }
+    const memoriaExplicita=!imageBase64&&extractExplicitMemory(text);
+    if(memoriaExplicita){
+      let reply;
+      if(memoriaExplicita.action==='forget'){ const r=forgetFact(memoriaExplicita.target,scope); reply='Esquecido, Senhor Chefe. Apaguei '+((r.continuo&&r.continuo.removed)||r.removed||0)+' lembranca(s) sobre isso e nao trago de volta de copia antiga.'; }
+      else if(memoriaExplicita.action==='correct'){ const r=correctContinuousMemory(memoriaExplicita,scope); reply=r.ok?'Corrigido e guardado, Senhor Chefe: '+r.correcao.depois:'Nao consegui corrigir, Senhor Chefe. Fala: corrige X para Y.'; }
+      else if(memoriaExplicita.action==='semantic'){ const r=rememberSemantic({valor:memoriaExplicita.texto,fonte:'chat'},scope); reply=r.ok?'Guardado na memoria, Senhor Chefe: '+r.semantica.texto:'Nao consegui guardar isso, Senhor Chefe.'; }
+      else if(memoriaExplicita.action==='preference'){ const r=rememberPreference({chave:memoriaExplicita.chave,valor:memoriaExplicita.valor,fonte:'chat'},scope); reply=r.ok?'Preferencia guardada, Senhor Chefe: '+r.preferencia.valor:'Nao consegui guardar a preferencia, Senhor Chefe.'; }
+      else { const r=recallContinuousMemory(text,scope,8); reply=r.items.length?'Lembro disso, Senhor Chefe:\n'+r.items.map(x=>'- ['+x.tipo+'] '+x.texto).join('\n'):'Ainda nao tenho lembranca guardada disso, Senhor Chefe. Fala “lembra que ...” que eu guardo.'; }
+      return res.json({reply,ia:'local',provider:'local',fallback_used:false,latency_ms:Date.now()-inicio,memoria:memoriaExplicita.action});
+    }
     if(!imageBase64 && (body.pesquisar===true || querPesquisa(text))){
       try{
         const pesq = await comLimite(gerarComPesquisa(text),envInt('GEMINI_RESEARCH_TIMEOUT_MS',35000,5000,90000));
@@ -7040,7 +7057,7 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
     }
     let textoIa, meta;
     if(imageBase64){
-      const parts = [{text: `Memória:\n${summary(scope)}\n\nSenhor Chefe: ${text||'[imagem]'}`},{inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}}];
+      const parts = [{text: `Memória:\n${summary(scope,text)}\n\nSenhor Chefe: ${text||'[imagem]'}`},{inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}}];
       const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),envInt('GEMINI_TIMEOUT_MS',25000,1000,60000));
       try{
         const r = await ai.models.generateContent({ model:GEMINI_MODELO, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,abortSignal:ctrl.signal} });
@@ -7048,10 +7065,11 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
       }finally{ clearTimeout(timer); }
       meta={provider:'gemini',fallback_used:false,latency_ms:Date.now()-inicio};
     }else{
-      const r = await textoComFallback(`Memória:\n${summary(scope)}\n\nSenhor Chefe: ${text}`);
+      const r = await textoComFallback(`Memória:\n${summary(scope,text)}\n\nSenhor Chefe: ${text}`);
       textoIa=r.texto; meta=r;
     }
     const reply = (body._semFontes?'⚠️ Não consegui pesquisar com fontes agora, Senhor Chefe (cota grátis da busca). Resposta sem fontes:\n\n':'') + textoIa;
+    rememberEpisode({tipo:'conversa',resumo:'Senhor Chefe: '+(text||'[imagem]')+' | Jarves: '+reply.slice(0,500),importancia:3,fonte:'chat'},scope);
     addLog(`chat ${meta.provider}: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
     res.json({reply,ia:meta.provider,provider:meta.provider,fallback_used:meta.fallback_used,latency_ms:meta.latency_ms});
   }catch(e){ res.status(500).json({error:safeErrorMessage(e),provider:null,fallback_used:false,latency_ms:Date.now()-inicio}); }
@@ -7095,6 +7113,8 @@ async function trabalharTarefas(){ if(_trabalhando)return; _trabalhando=true;
  } }
  finally{ _trabalhando=false; _filaAtual=null; _filaDesde=null; } }
 function dispararRotinas(){ try{ const agora=new Date(); const partes=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(agora); const g=t=>partes.find(x=>x.type===t).value; const hoje=g('year')+'-'+g('month')+'-'+g('day'); const horaAtual=g('hour')+':'+g('minute'); const diaSemana=new Date(hoje+'T12:00:00Z').getUTCDay(); const diaMes=parseInt(g('day'),10); const ultimoDiaMes=new Date(Date.UTC(parseInt(g('year'),10),parseInt(g('month'),10),0)).getUTCDate(); const disparadas=checkRoutines(hoje,horaAtual,diaSemana,diaMes,ultimoDiaMes); disparadas.forEach(r=>addLog('rotina disparada '+r.hora+': '+r.item)); if(disparadas.length)setTimeout(trabalharTarefas,1000); }catch(e){ addLog('erro rotina: '+e.message); } }
+app.use((req,res,next)=>{ if(req.path.startsWith('/google/')||req.path.startsWith('/memory')||req.path.startsWith('/task')||req.path.startsWith('/routine')||['/chat','/voz','/health','/ias','/diagnostico','/contas','/results','/routines','/tasks'].includes(req.path))return res.status(404).json({ok:false,error:'rota nao encontrada'}); next(); });
+app.use((err,req,res,next)=>{ const status=err&&err.type==='entity.too.large'?413:(err instanceof SyntaxError?400:500); res.status(status).json({ok:false,error:status===400?'JSON invalido':status===413?'pedido grande demais':'erro interno',code:status===400?'INVALID_JSON':status===413?'PAYLOAD_TOO_LARGE':'INTERNAL_ERROR'}); });
 setInterval(trabalharTarefas,60000); setTimeout(trabalharTarefas,15000);
 setInterval(dispararRotinas,60000); setTimeout(dispararRotinas,20000);
 startScheduler();

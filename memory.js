@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { OWNER_ID, redactSecrets, sanitizePromptText, sanitizeSessionId } from './backend.js';
+import { addEpisode, contextFromMemory, correctMemory, ensureContinuousMemory, forgetContinuous, mergeContinuousMemory, recallMemory, upsertPreference, upsertSemantic } from './memoria-continua.js';
 const FILE = process.env.JARVES_MEMORY_FILE || new URL('./memory.json', import.meta.url).pathname;
 // v98: gravacao atomica (tmp + rename) pra nunca corromper a
 // memoria se o servidor cair no meio; backup .bak validado antes de trocar;
@@ -68,13 +69,13 @@ function limparLapideTarefa(d,item){ const k=chaveFato(item);
   // v195: pedir de novo limpa so lapide antiga (sem id); a com id continua
   // barrando a copia cancelada, sem barrar o pedido novo (id novo).
   if(Array.isArray(d.tarefasCanceladas))d.tarefasCanceladas=d.tarefasCanceladas.filter(e=>!(e&&e.chave===k&&!e.id)); }
-export function addFact(fact,scope={}){ const d=load(); const limpo=sanitizePromptText(fact,500).trim(); const k=chaveFato(limpo); const sessionId=sanitizeSessionId(scope.sessionId); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(limpo&&!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k&&(f.sessionId||'principal')===sessionId)) d.facts.push({fact:limpo,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); save(d); return d; }
-export function forgetFact(fact){ const d=load(); const k=chaveFato(fact); const antes=d.facts.length;
+export function addFact(fact,scope={}){ const d=load(); const limpo=sanitizePromptText(fact,500).trim(); const k=chaveFato(limpo); const sessionId=sanitizeSessionId(scope.sessionId); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(limpo&&!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k&&(f.sessionId||'principal')===sessionId)) d.facts.push({fact:limpo,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); if(limpo)upsertSemantic(d,{valor:limpo,fonte:'fact'},scope); save(d); return d; }
+export function forgetFact(fact,scope={}){ const d=load(); const k=chaveFato(fact); const antes=d.facts.length;
   const removidos=d.facts.filter(f=>chaveFato(f.fact).includes(k));
-  d.facts=d.facts.filter(f=>!chaveFato(f.fact).includes(k));
+  const continuo=forgetContinuous(d,fact,scope);
   if(k.length>=3)registrarEsquecido(d,k); // v188: alvo curto demais nao vira lapide generica
   removidos.forEach(f=>registrarEsquecido(d,f.fact));
-  save(d); return {removed:antes-d.facts.length,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
+  save(d); return {removed:antes-d.facts.length,continuo,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 // v168: "em etapas: A; B; C" dentro de tarefa agendada/rotina vira etapas
 // encadeadas de verdade (grupo/etapa/total), nao um prompt unico.
 function etapasDoTexto(item){ const m=String(item||'').trim().match(/^(?:trabalha|trabalho|faz)?\s*(?:em|por)\s+etapas?\s*:?\s*(.+)$/i); if(!m)return null;
@@ -241,7 +242,14 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
 export function addLog(log){ const d=load(); d.logs.push({log:redactSecrets(log).slice(0,1000),at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
-export function summary(scope={}){ const d=load(); const sessionId=sanitizeSessionId(scope.sessionId); const fatos=d.facts.filter(f=>(!f.ownerId||f.ownerId===OWNER_ID)&&(!f.sessionId||f.sessionId==='principal'||f.sessionId===sessionId)); return `Criador e dono: Arthur Correia Pereira, o Senhor Chefe.\nFatos: ${fatos.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
+export function summary(scope={},query=''){ const d=load(); return contextFromMemory(d,query,scope); }
+// v208 memoria continua: wrappers com load/save (local + banco externo).
+export function rememberEpisode(input,scope={}){ const d=load(); const episodio=addEpisode(d,input,scope); save(d); return {ok:!!episodio,episodio,memoriaContinua:ensureContinuousMemory(d)}; }
+export function rememberSemantic(input,scope={}){ const d=load(); const semantica=upsertSemantic(d,input,scope); if(semantica)addEpisode(d,{tipo:'evento',resumo:'Aprendi: '+semantica.texto,importancia:4,fonte:'semantica'},scope); save(d); return {ok:!!semantica,semantica}; }
+export function rememberPreference(input,scope={}){ const d=load(); const preferencia=upsertPreference(d,input,scope); if(preferencia)addEpisode(d,{tipo:'evento',resumo:'Preferencia do Senhor Chefe: '+preferencia.valor,importancia:5,fonte:'preferencia'},scope); save(d); return {ok:!!preferencia,preferencia}; }
+export function correctContinuousMemory(input,scope={}){ const d=load(); const correcao=correctMemory(d,input,scope); save(d); return {ok:!!correcao,correcao}; }
+export function recallContinuousMemory(query,scope={},limit=12){ return recallMemory(load(),query,scope,limit); }
+
 // v141: marca a tarefa que esta sendo feita agora (status visivel na fila)
 export function iniciarTarefa(item,id){ const d=load(); const p=acharTarefa(d,item,id); /* v194 */
   if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
@@ -302,7 +310,7 @@ export function completeTask(item,result,id){ const d=load(); const p=acharTaref
         d.results.push({item:'Trabalho em etapas ('+p.total+' etapas)',result:junto,at:new Date().toISOString(),grupo:p.grupo}); // v186: resumo por grupo
     }
   }
-  if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
+  addEpisode(d,{tipo:'tarefa',resumo:'Tarefa concluida: '+String(item).slice(0,300)+' -> '+String(result).slice(0,500),importancia:4,fonte:'tarefa'},{}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
 // v131: conta Google conectada via OAuth oficial. Guarda so email/nome e o
 // token de renovacao CIFRADO (quem cifra e o servidor); senha nunca entra.
@@ -313,10 +321,10 @@ export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={
     conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
 export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
 export function syncFacts(facts,esquecidos,scope={}){ const sessionId=sanitizeSessionId(scope.sessionId); const d=load(); const chave=chaveFato;
-  for(const alvo of (esquecidos||[]).slice(0,200)){ const k=chave(alvo).slice(0,500); if(k.length>=3){ registrarEsquecido(d,k); d.facts=d.facts.filter(f=>!chave(f.fact).includes(k)); } } // v188: esquecimento feito offline chega no servidor
+  for(const alvo of (esquecidos||[]).slice(0,200)){ const k=chave(alvo).slice(0,500); if(k.length>=3){ registrarEsquecido(d,k); forgetContinuous(d,k,scope); } } // v188: esquecimento feito offline chega no servidor
   const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0;
   for(const bruto of (facts||[]).slice(0,200)){ const fact=sanitizePromptText(bruto,500).trim(); const k=chave(fact);
-    if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); added++; } }
+    if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); upsertSemantic(d,{valor:fact,fonte:'sync'},scope); added++; } }
   save(d); return {added,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 
 // Rotinas automaticas (v92): todo dia no horario, viram tarefa em segundo plano
@@ -425,6 +433,7 @@ function juntarMemoria(local,remota){
   for(const f of (remota.facts||[])){
     if(f&&f.fact&&!fatoEsquecido(d,f.fact)&&!d.facts.some(x=>k(x.fact)===k(f.fact)))d.facts.push(f);
   }
+  mergeContinuousMemory(d,remota);
   for(const e of (remota.rotinasApagadas||[])){ if(e&&e.chave)registrarLapide(d,'rotinasApagadas',e.chave,null,e.at); } // v189
   for(const e of (remota.tarefasCanceladas||[])){ if(e&&e.chave)registrarLapide(d,'tarefasCanceladas',e.chave,{grupo:e.grupo||'',id:e.id},e.at); } // v195: id sobrevive ao merge
   d.routines=d.routines.filter(r=>!lapideRotina(d,chaveRotina(r),r.at));

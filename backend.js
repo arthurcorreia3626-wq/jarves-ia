@@ -158,7 +158,7 @@ export function createIdempotencyMiddleware({ getRecord, putRecord }) {
           expiresAt: new Date(Date.now() + (explicit ? 24 * 60 * 60 * 1000 : 10 * 60 * 1000)).toISOString(),
         };
         // Erro 5xx pode ser tentado de novo; sucesso/4xx deterministico fica gravado.
-        if (status < 500) {
+        if (status < 500 && !(body && body.ok === false)) {
           try { putRecord(record); } catch { /* resposta original nunca quebra por causa do registro */ }
         }
         resolveRecord(record);
