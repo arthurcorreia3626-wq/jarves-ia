@@ -48,9 +48,15 @@ function lapideTarefa(d,item,grupo,at,id){ const k=chaveFato(item); const tid=id
   // v195: lapide com id barra SO aquela copia — antes era so texto+grupo e
   // cancelar uma copia do mesmo trabalho matava a copia igual na sync/merge.
   // Lapide antiga sem id mantem o comportamento texto+grupo (compatibilidade).
+  // v203: a copia que a pagina guarda de tarefa unica nao tem id (o servidor
+  // cria com id), entao cancelar pelo id nao removia a copia do aparelho e
+  // ela ressuscitava na sync seguinte. Copia sem id, mesmo texto+grupo e
+  // criada antes do cancelamento (checagem de at acima) e a propria
+  // cancelada; copia igual COM id diferente continua viva, e pedido novo
+  // depois do cancelamento (at maior) entra.
   return (d.tarefasCanceladas||[]).some(e=>{ if(!e||!e.chave)return false;
     if(at&&e.at&&e.at<at)return false;
-    if(e.id)return !!tid&&e.id===tid;
+    if(e.id)return tid?e.id===tid:(e.chave===k&&(e.grupo||'')===(grupo||''));
     return e.chave===k&&(e.grupo||'')===(grupo||''); }); }
 function limparLapideTarefa(d,item){ const k=chaveFato(item);
   // v195: pedir de novo limpa so lapide antiga (sem id); a com id continua
