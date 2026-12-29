@@ -177,6 +177,17 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     if(!(bruto||{}).grupo&&d.results.some(x=>{ if(k(x.item)!==k(item)||x.erro)return false; const _xid=idTarefaOk(x.id); if(_xid&&_pid0)return _xid===_pid0; const _xat=Date.parse(x.at||''); return !(Number.isFinite(_pat)&&Number.isFinite(_xat)&&_pat>_xat); }))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
     const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
+    /* v205: etapa concluida (ou em erro apos 3 tentativas) nao ressuscita
+       da copia aberta antiga do aparelho. A tarefa unica ja tinha essa
+       trava (v200), mas a de grupo passava direto: o aparelho sincroniza
+       a cada 45s, a etapa concluida voltava aberta com id novo, rodava de
+       novo queimando cota e duplicava o resultado (visto ao vivo: mesma
+       etapa do mesmo grupo concluindo 4x). Grupo novo com mesmo texto
+       entra (v186); copia refeita (refeitaEm depois do fechamento) entra;
+       copia criada depois do resultado entra. */
+    const _ref205=Date.parse((bruto||{}).refeitaEm||'');
+    if(_pid0&&d.pending.some(x=>x.done&&x.id===_pid0&&!(Number.isFinite(_ref205)&&Number.isFinite(Date.parse(x.doneAt||''))&&_ref205>Date.parse(x.doneAt||''))))continue;
+    if((bruto||{}).grupo&&d.results.some(x=>{ if(x.grupo!==String(bruto.grupo).slice(0,40)||k(x.item)!==k(item))return false; const _xat=Date.parse(x.at||''); if(Number.isFinite(_ref205)&&Number.isFinite(_xat)&&_ref205>_xat)return false; return !(Number.isFinite(_pat)&&Number.isFinite(_xat)&&_pat>_xat); }))continue;
     if(lapideTarefa(d,item,String((bruto||{}).grupo||'').slice(0,40),String((bruto||{}).at||''),idTarefaOk((bruto||{}).id)))continue; // v189: copia antiga nao ressuscita cancelada; v195: pelo id
     /* v193: etapa parada/esperando nao volta como pendente comum e as
        tentativas nao zeram na restauracao (Render reinicia, aparelho
@@ -211,6 +222,16 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
       else d.pending.push({id:novoIdTarefa(),item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'concluida',tentativas:0,result:_res.result,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
       _mexeu=true; }
     if(!_mexeu)break; }
+  /* v205: copia ja ressuscitada antes desta versao (aberta no servidor
+     com resultado do mesmo grupo+etapa mais novo que ela) sai da fila na
+     sincronizacao, sem rodar de novo. Refeita de verdade (refeitaEm
+     depois do resultado) e copia criada depois do resultado ficam. */
+  d.pending=d.pending.filter(x=>{ if(x.done||!x.grupo)return true;
+    const _xat=Date.parse(x.at||''), _xref=Date.parse(x.refeitaEm||'');
+    return !d.results.some(r=>{ if(r.grupo!==x.grupo||k(r.item)!==k(x.item))return false;
+      const _rat=Date.parse(r.at||'');
+      if(Number.isFinite(_xref)&&Number.isFinite(_rat)&&_xref>_rat)return false;
+      return !(Number.isFinite(_xat)&&Number.isFinite(_rat)&&_xat>_rat); }); });
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
