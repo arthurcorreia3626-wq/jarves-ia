@@ -60,8 +60,8 @@ public class EscutaService extends Service implements RecognitionListener {
                 if (status == TextToSpeech.SUCCESS) {
                     voz.setLanguage(new Locale("pt", "BR"));
                     escolherVozMasculina();
-                    voz.setPitch(0.9f);
-                    voz.setSpeechRate(0.98f);
+                    voz.setPitch(0.82f);
+                    voz.setSpeechRate(1.22f);
                 }
             }
         });

@@ -3,7 +3,8 @@
     "@google/genai": "latest",
     "dotenv": "latest",
     "express": "latest",
-    "node-cron": "latest"
+    "node-cron": "latest",
+    "msedge-tts": "^2.1.1"
   },
   "name": "projeto-gemini",
   "scripts": {
@@ -13,5 +14,5 @@
     "test": "node --check index.js && node --check memory.js && node testes.mjs && node testes-memoria-remota.mjs"
   },
   "type": "module",
-  "version": "1.0.195"
+  "version": "1.0.196"
 }

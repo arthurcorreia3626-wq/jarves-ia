@@ -154,8 +154,8 @@ public class PonteAudio {
                                     try {
                                         vozNativa.setLanguage(new Locale("pt", "BR"));
                                         escolherVozMasculina();
-                                        vozNativa.setPitch(0.9f);
-                                        vozNativa.setSpeechRate(0.98f);
+                                        vozNativa.setPitch(0.82f);
+                                        vozNativa.setSpeechRate(1.22f);
                                     } catch (Exception ignored) {}
                                     if (falaPendente != null) {
                                         falarAgora(falaPendente);
