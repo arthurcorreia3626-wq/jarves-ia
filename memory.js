@@ -100,7 +100,7 @@ export function failTask(item,erro){ const d=load(); const p=d.pending.find(x=>!
       const aviso=seguintes.length
         ?'⚠️ Parei o trabalho em etapas na etapa '+p.etapa+'/'+p.total+', Senhor Chefe: tentei 3 vezes e não consegui ('+p.ultimoErro+'). As '+seguintes.length+' etapa(s) seguinte(s) ficaram paradas sem rodar sem base — nada se perdeu. Fala “minhas tarefas” e “refaz tarefa N” numa etapa parada que eu retomo da etapa que falhou.'
         :'⚠️ Tentei 3 vezes e não consegui terminar agora, Senhor Chefe ('+p.ultimoErro+'). Fala “trabalha nisso: '+item+'” de novo mais tarde que eu retomo.';
-      d.results.push({item,result:aviso,at:new Date().toISOString(),erro:true});
+      d.results.push({item,result:aviso,at:new Date().toISOString(),erro:true,...(p.grupo?{grupo:p.grupo,etapa:p.etapa,total:p.total}:{})}); /* v193: grupo no aviso */
     } else { p.status='aguardando'; p.proximaTentativa=new Date(Date.now()+p.tentativas*5*60000).toISOString(); } }
   save(d); return d; }
 // v111: aparelho guarda copia da fila+resultados e restaura o servidor se o
@@ -114,14 +114,44 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
   const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
   let added=0;
   for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
-    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString())}); added++; }
+    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...((bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40)}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem */
     const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo))); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
     if(!(bruto||{}).grupo&&d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
     const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
     if(lapideTarefa(d,item,String((bruto||{}).grupo||'').slice(0,40),String((bruto||{}).at||'')))continue; // v189: copia antiga nao ressuscita cancelada
-    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)))){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } }
+    /* v193: etapa parada/esperando nao volta como pendente comum e as
+       tentativas nao zeram na restauracao (Render reinicia, aparelho
+       restaura): antes a espera sumia, o erro tentava de novo na hora
+       queimando cota e o contador de 3 tentativas recomecava pra sempre. */
+    const _st=String((bruto||{}).status||'');
+    const _tent=Math.max(0,Math.min(2,parseInt((bruto||{}).tentativas,10)||0));
+    const _proxMs=Date.parse((bruto||{}).proximaTentativa||'');
+    const _prox=(Number.isFinite(_proxMs)&&_proxMs>Date.now()&&_proxMs<Date.now()+3600000)?new Date(_proxMs).toISOString():'';
+    const _status=_st==='parada'?'parada':(_st==='aguardando'&&_prox?'aguardando':(quandoOk?'agendada':'pendente'));
+    const _existe=d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)));
+    if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; }
+    else { if(_status==='parada'&&_existe.status!=='fazendo')_existe.status='parada';
+      if(_status==='aguardando'&&_existe.status==='pendente'){ _existe.status='aguardando'; _existe.proximaTentativa=_prox; }
+      if(_tent>(_existe.tentativas||0))_existe.tentativas=_tent; } }
+  /* v193: cadeia de etapas nao trava apos reinicio. A copia do aparelho so
+     guarda etapas abertas; a anterior ja concluida (ou que falhou) sumia
+     do servidor e a seguinte nunca rodava nem com refaz. Recria a etapa
+     anterior a partir do resultado guardado do mesmo grupo: concluida com
+     resultado destrava a seguinte; erro recria como erro e para as
+     seguintes, pra refaz religar da etapa que falhou. */
+  for(let _volta=0;_volta<5;_volta++){ let _mexeu=false;
+    for(const x of d.pending.filter(y=>!y.done&&y.grupo&&y.etapa>1)){
+      if(d.pending.some(y=>y.grupo===x.grupo&&y.etapa===x.etapa-1))continue;
+      const _pref='etapa '+(x.etapa-1)+'/'+x.total;
+      const _res=d.results.find(r=>r.grupo===x.grupo&&k(r.item).startsWith(_pref));
+      if(!_res)continue;
+      if(_res.erro){ d.pending.push({item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'erro',tentativas:3,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
+        d.pending.filter(y=>y.grupo===x.grupo&&!y.done&&y.etapa>x.etapa-1).forEach(y=>{y.status='parada';}); }
+      else d.pending.push({item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'concluida',tentativas:0,result:_res.result,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
+      _mexeu=true; }
+    if(!_mexeu)break; }
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',at:e.at}))}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
