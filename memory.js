@@ -53,7 +53,15 @@ export function failTask(item,erro){ const d=load(); const p=d.pending.find(x=>!
   if(p){ p.tentativas=(p.tentativas||0)+1; p.ultimoErro=String(erro||'').slice(0,200);
     if(p.tentativas>=3){ p.done=true; p.status='erro'; p.doneAt=new Date().toISOString();
       if(!d.results)d.results=[];
-      d.results.push({item,result:'⚠️ Tentei 3 vezes e não consegui terminar agora, Senhor Chefe ('+p.ultimoErro+'). Fala “trabalha nisso: '+item+'” de novo mais tarde que eu retomo.',at:new Date().toISOString(),erro:true});
+      // v178: etapa que falha para o grupo inteiro sem perder nada: as
+      // seguintes ficam 'parada' (visiveis em minhas tarefas, sem rodar
+      // sem a base) e refaz numa delas religa a que falhou junto.
+      const seguintes=p.grupo?d.pending.filter(x=>x.grupo===p.grupo&&!x.done&&x.etapa>p.etapa):[];
+      seguintes.forEach(x=>{x.status='parada';});
+      const aviso=seguintes.length
+        ?'⚠️ Parei o trabalho em etapas na etapa '+p.etapa+'/'+p.total+', Senhor Chefe: tentei 3 vezes e não consegui ('+p.ultimoErro+'). As '+seguintes.length+' etapa(s) seguinte(s) ficaram paradas sem rodar sem base — nada se perdeu. Fala “minhas tarefas” e “refaz tarefa N” numa etapa parada que eu retomo da etapa que falhou.'
+        :'⚠️ Tentei 3 vezes e não consegui terminar agora, Senhor Chefe ('+p.ultimoErro+'). Fala “trabalha nisso: '+item+'” de novo mais tarde que eu retomo.';
+      d.results.push({item,result:aviso,at:new Date().toISOString(),erro:true});
     } else { p.status='aguardando'; p.proximaTentativa=new Date(Date.now()+p.tentativas*5*60000).toISOString(); } }
   save(d); return d; }
 // v111: aparelho guarda copia da fila+resultados e restaura o servidor se o
@@ -85,7 +93,9 @@ export function cancelTask(item){ const d=load(); const antes=d.pending.length;
   d.pending=d.pending.filter(x=>x.done||x.item!==item);
   save(d); return {removed:antes-d.pending.length,tasks:d.pending.filter(x=>!x.done)}; }
 export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.item===item);
-  if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
+  if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
+    d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;});
+  } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
   else d.pending.push({item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
   save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
 // v161: trabalho em etapas encadeadas. Cada etapa entra na fila na ordem,
