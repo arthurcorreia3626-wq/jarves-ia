@@ -147,11 +147,23 @@ public class BolhaService extends Service {
             webPainel.getSettings().setJavaScriptEnabled(true);
             webPainel.getSettings().setDomStorageEnabled(true);
             webPainel.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            // v152: painel fechado igual ao app principal + pontes que faltavam
+            // (casa/Wi-Fi, seguranca e diagnostico so funcionavam no app inteiro)
+            webPainel.getSettings().setAllowFileAccess(false);
+            webPainel.getSettings().setAllowContentAccess(false);
+            webPainel.getSettings().setMixedContentMode(
+                    android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             webPainel.addJavascriptInterface(new PonteAlarme(this), "JarvesAndroid");
+            webPainel.addJavascriptInterface(new PonteCasa(this), "JarvesCasa");
+            webPainel.addJavascriptInterface(new PonteSeguranca(this), "JarvesSeguranca");
+            webPainel.addJavascriptInterface(new PonteDiagnostico(this), "JarvesDiagnostico");
             webPainel.addJavascriptInterface(new PonteAudio(this, null, webPainel), "JarvesAudio");
             webPainel.setWebChromeClient(new WebChromeClient() {
                 @Override public void onPermissionRequest(final PermissionRequest req) {
-                    req.grant(req.getResources());
+                    // microfone/camera so pra origem da Jarves, nunca pra outro site
+                    final String origem = req.getOrigin() == null ? "" : req.getOrigin().toString();
+                    if (origem.startsWith("https://jarves-ia.onrender.com")) req.grant(req.getResources());
+                    else req.deny();
                 }
             });
             webPainel.setWebViewClient(new WebViewClient() {
@@ -169,7 +181,7 @@ public class BolhaService extends Service {
             pp.gravity = Gravity.CENTER;
             pp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
             wm.addView(painel, pp);
-            webPainel.loadUrl("https://jarves-ia.onrender.com");
+            webPainel.loadUrl("https://jarves-ia.onrender.com/?app=v152&painel=bolinha&t=" + System.currentTimeMillis());
         }
         if (cmd != null && cmd.trim().length() > 0) {
             comandoPendente = cmd.trim();

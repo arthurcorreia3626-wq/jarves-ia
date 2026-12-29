@@ -74,7 +74,7 @@ public class PonteDiagnostico {
 
     @JavascriptInterface
     public String estadoCelular() {
-        String versao = "v140";
+        String versao = "v152";
         long codigo = 140;
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
