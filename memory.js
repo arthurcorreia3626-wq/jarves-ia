@@ -25,11 +25,24 @@ function save(d){
 export function getMemory(){ return load(); }
 export function addFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
 export function forgetFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); const antes=d.facts.length; d.facts=d.facts.filter(f=>!String(f.fact).toLowerCase().trim().replace(/\s+/g,' ').includes(k)); save(d); return {removed:antes-d.facts.length,facts:d.facts}; }
-export function addPending(item,quando){ const d=load(); const it=String(item).slice(0,500); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
+// v168: "em etapas: A; B; C" dentro de tarefa agendada/rotina vira etapas
+// encadeadas de verdade (grupo/etapa/total), nao um prompt unico.
+function etapasDoTexto(item){ const m=String(item||'').trim().match(/^(?:trabalha|trabalho|faz)?\s*(?:em|por)\s+etapas?\s*:?\s*(.+)$/i); if(!m)return null;
+  const lista=m[1].split(';').map(x=>x.trim().slice(0,400)).filter(x=>x.length>=3).slice(0,5);
+  return lista.length>=2?lista:null; }
+function empurrarEtapas(d,lista,quandoOk,rotulo){
+  const total=lista.length; const grupo='etapas-'+Date.now().toString(36); let criadas=0;
+  lista.forEach((texto,i)=>{ const item='Etapa '+(i+1)+'/'+total+(rotulo?' ('+rotulo+')':'')+': '+texto;
+    if(!d.pending.some(x=>!x.done&&x.item===item)){
+      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; } });
+  return criadas; }
+export function addPending(item,quando){ const d=load(); const it=String(item).slice(0,2000); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
   // v144: tarefa agendada pra hora marcada (uma vez). So aceita horario
   // futuro de ate 30 dias; fora disso vira tarefa normal, sem travar.
   const q=Date.parse(quando||'');
   const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
+  const _etapas=etapasDoTexto(it);
+  if(_etapas){ empurrarEtapas(d,_etapas,quandoOk,''); save(d); return d; }
   // v111: mesma tarefa aberta nao entra duas vezes (retry/toque repetido)
   if(!d.pending.some(x=>!x.done&&String(x.item).toLowerCase().trim().replace(/\s+/g,' ')===k&&(x.quando||'')===quandoOk))
     d.pending.push({item:it,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})});
@@ -79,19 +92,21 @@ export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.ite
 // com grupo/etapa/total; a fila so roda a etapa seguinte depois que a
 // anterior terminou, e ela recebe o resultado das anteriores como contexto.
 // Item com prefixo "Etapa N/T:" pra nunca colidir com tarefa comum igual.
-export function addPendingEtapas(etapas){
+export function addPendingEtapas(etapas,quando){
   const lista=(Array.isArray(etapas)?etapas:[]).map(x=>String(x||'').trim().slice(0,400)).filter(x=>x.length>=3).slice(0,5);
   const d=load(); if(lista.length<2) return {erro:'preciso de pelo menos 2 etapas separadas por ;',tasks:d.pending.filter(p=>!p.done)};
+  const q=Date.parse(quando||'');
+  const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
   const grupo='etapas-'+Date.now().toString(36);
   const total=lista.length; const criadas=[];
   lista.forEach((texto,i)=>{
     const item='Etapa '+(i+1)+'/'+total+': '+texto;
     if(!d.pending.some(x=>!x.done&&x.item===item)){
-      d.pending.push({item,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0,grupo,etapa:i+1,total});
+      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})});
       criadas.push(item);
     }
   });
-  save(d); return {grupo,total,criadas,tasks:d.pending.filter(p=>!p.done)};
+  save(d); return {grupo,total,criadas,quando:quandoOk||null,tasks:d.pending.filter(p=>!p.done)};
 }
 export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(p&&p.grupo&&p.etapa===p.total){
     const doGrupo=d.pending.filter(x=>x.grupo===p.grupo).sort((a,b)=>a.etapa-b.etapa);
@@ -121,8 +136,11 @@ export function addRoutine(hora,item,diaSemana,diaMes){ const d=load(); if(!d.ro
 export function removeRoutine(hora,item,diaSemana,diaMes){ const d=load(); const antes=(d.routines||[]).length; const k=chaveRotina({hora,item,diaSemana,diaMes}); d.routines=(d.routines||[]).filter(r=>chaveRotina(r)!==k); save(d); return {removed:antes-d.routines.length,routines:d.routines}; }
 // v148: pausar/retomar rotina sem apagar — pausada nao dispara, retomar volta no proximo horario
 export function setRoutinePaused(hora,item,diaSemana,diaMes,pausada){ const d=load(); const k=chaveRotina({hora,item,diaSemana,diaMes}); const alvo=(d.routines||[]).find(r=>chaveRotina(r)===k); if(alvo){ if(pausada)alvo.pausada=true; else delete alvo.pausada; save(d); } return {found:!!alvo,pausada:!!pausada,routines:d.routines||[]}; }
-export function syncRoutines(routines){ const d=load(); if(!d.routines)d.routines=[]; const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,500); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const dia=diaSemanaOk((bruto||{}).diaSemana); const dm=diaMesOk((bruto||{}).diaMes); const k=chaveRotina({hora,item,diaSemana:dia,diaMes:dm}); if(!vistos.has(k)){ vistos.add(k); d.routines.push({hora,item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),...((bruto||{}).pausada?{pausada:true}:{}),ultimaExecucao:'',at:new Date().toISOString()}); added++; } else { const ex=d.routines.find(r=>chaveRotina(r)===k); if(ex){ if((bruto||{}).pausada)ex.pausada=true; else delete ex.pausada; } } } save(d); return {added,routines:d.routines}; }
-export function checkRoutines(hoje,horaAtual,diaSemanaAtual,diaMesAtual,ultimoDiaMes){ const d=load(); const disparadas=[]; const nomes=['domingo','segunda','terca','quarta','quinta','sexta','sabado']; for(const r of (d.routines||[])){ if(r.pausada)continue; const dia=diaSemanaOk(r.diaSemana); const dm=diaMesOk(r.diaMes); if(dm!==null){ const alvo=Math.min(dm,ultimoDiaMes||31); if(diaMesAtual!==alvo)continue; } else if(dia!==null&&dia!==diaSemanaAtual)continue; if(r.ultimaExecucao!==hoje && horaAtual>=r.hora){ r.ultimaExecucao=hoje; d.pending.push({item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente'}); disparadas.push({hora:r.hora,item:r.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia}))}); } } if(disparadas.length)save(d); return disparadas; }
+export function syncRoutines(routines){ const d=load(); if(!d.routines)d.routines=[]; const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,1200); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const dia=diaSemanaOk((bruto||{}).diaSemana); const dm=diaMesOk((bruto||{}).diaMes); const k=chaveRotina({hora,item,diaSemana:dia,diaMes:dm}); if(!vistos.has(k)){ vistos.add(k); d.routines.push({hora,item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),...((bruto||{}).pausada?{pausada:true}:{}),ultimaExecucao:'',at:new Date().toISOString()}); added++; } else { const ex=d.routines.find(r=>chaveRotina(r)===k); if(ex){ if((bruto||{}).pausada)ex.pausada=true; else delete ex.pausada; } } } save(d); return {added,routines:d.routines}; }
+export function checkRoutines(hoje,horaAtual,diaSemanaAtual,diaMesAtual,ultimoDiaMes){ const d=load(); const disparadas=[]; const nomes=['domingo','segunda','terca','quarta','quinta','sexta','sabado']; for(const r of (d.routines||[])){ if(r.pausada)continue; const dia=diaSemanaOk(r.diaSemana); const dm=diaMesOk(r.diaMes); if(dm!==null){ const alvo=Math.min(dm,ultimoDiaMes||31); if(diaMesAtual!==alvo)continue; } else if(dia!==null&&dia!==diaSemanaAtual)continue; if(r.ultimaExecucao!==hoje && horaAtual>=r.hora){ r.ultimaExecucao=hoje; const rotulo='rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora)); const _et=etapasDoTexto(r.item);
+      if(_et){ empurrarEtapas(d,_et,'',rotulo); }
+      else d.pending.push({item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente'});
+      disparadas.push({hora:r.hora,item:r.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia}))}); } } if(disparadas.length)save(d); return disparadas; }
 
 // ===== v128: memoria permanente no servidor (banco externo gratuito) =====
 // O Render gratis apaga o disco ao reiniciar. Com JARVES_DB_URL +
