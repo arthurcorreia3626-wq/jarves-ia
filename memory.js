@@ -23,8 +23,22 @@ function save(d){
   agendarEnvioRemoto(d);
 }
 export function getMemory(){ return load(); }
-export function addFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
-export function forgetFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); const antes=d.facts.length; d.facts=d.facts.filter(f=>!String(f.fact).toLowerCase().trim().replace(/\s+/g,' ').includes(k)); save(d); return {removed:antes-d.facts.length,facts:d.facts}; }
+// v188: lapide do esquecimento — fato esquecido nao volta de copia antiga
+// (outro aparelho, banco permanente, servidor que estava fora do ar).
+function chaveFato(x){ return String(x||'').toLowerCase().trim().replace(/\s+/g,' '); }
+function registrarEsquecido(d,alvo){ if(!Array.isArray(d.esquecidos))d.esquecidos=[];
+  const k=chaveFato(alvo).slice(0,500);
+  if(k&&!d.esquecidos.some(e=>e&&e.chave===k))d.esquecidos.push({chave:k,at:new Date().toISOString()});
+  if(d.esquecidos.length>200)d.esquecidos=d.esquecidos.slice(-200); }
+function fatoEsquecido(d,fact){ const k=chaveFato(fact);
+  return (d.esquecidos||[]).some(e=>e&&e.chave&&(k===e.chave||k.includes(e.chave))); }
+export function addFact(fact){ const d=load(); const k=chaveFato(fact); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
+export function forgetFact(fact){ const d=load(); const k=chaveFato(fact); const antes=d.facts.length;
+  const removidos=d.facts.filter(f=>chaveFato(f.fact).includes(k));
+  d.facts=d.facts.filter(f=>!chaveFato(f.fact).includes(k));
+  if(k.length>=3)registrarEsquecido(d,k); // v188: alvo curto demais nao vira lapide generica
+  removidos.forEach(f=>registrarEsquecido(d,f.fact));
+  save(d); return {removed:antes-d.facts.length,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 // v168: "em etapas: A; B; C" dentro de tarefa agendada/rotina vira etapas
 // encadeadas de verdade (grupo/etapa/total), nao um prompt unico.
 function etapasDoTexto(item){ const m=String(item||'').trim().match(/^(?:trabalha|trabalho|faz)?\s*(?:em|por)\s+etapas?\s*:?\s*(.+)$/i); if(!m)return null;
@@ -156,7 +170,12 @@ export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={
     escopos:String(info.escopos||'').slice(0,500),tokenCifrado:String(info.tokenCifrado||''),
     conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
 export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
-export function syncFacts(facts){ const d=load(); const chave=x=>String(x).toLowerCase().trim().replace(/\s+/g,' '); const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0; for(const bruto of (facts||[]).slice(0,200)){ const fact=String(bruto||'').trim().slice(0,500); const k=chave(fact); if(fact&&!vistos.has(k)){ vistos.add(k); d.facts.push({fact,at:new Date().toISOString()}); added++; } } save(d); return {added,facts:d.facts}; }
+export function syncFacts(facts,esquecidos){ const d=load(); const chave=chaveFato;
+  for(const alvo of (esquecidos||[]).slice(0,200)){ const k=chave(alvo).slice(0,500); if(k.length>=3){ registrarEsquecido(d,k); d.facts=d.facts.filter(f=>!chave(f.fact).includes(k)); } } // v188: esquecimento feito offline chega no servidor
+  const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0;
+  for(const bruto of (facts||[]).slice(0,200)){ const fact=String(bruto||'').trim().slice(0,500); const k=chave(fact);
+    if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,at:new Date().toISOString()}); added++; } }
+  save(d); return {added,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 
 // Rotinas automaticas (v92): todo dia no horario, viram tarefa em segundo plano
 function diaSemanaOk(v){ const n=Number(v); return (v!==null&&v!==undefined&&v!==''&&Number.isInteger(n)&&n>=0&&n<=6)?n:null; }
@@ -231,8 +250,10 @@ function juntarMemoria(local,remota){
   const d=local;
   if(!Array.isArray(d.results))d.results=[];
   if(!Array.isArray(d.routines))d.routines=[];
+  for(const e of (remota.esquecidos||[])){ if(e&&e.chave)registrarEsquecido(d,e.chave); } // v188: lapide do banco vale aqui
+  d.facts=d.facts.filter(f=>!fatoEsquecido(d,f.fact));
   for(const f of (remota.facts||[])){
-    if(f&&f.fact&&!d.facts.some(x=>k(x.fact)===k(f.fact)))d.facts.push(f);
+    if(f&&f.fact&&!fatoEsquecido(d,f.fact)&&!d.facts.some(x=>k(x.fact)===k(f.fact)))d.facts.push(f);
   }
   for(const p of (remota.pending||[])){
     if(!p||!p.item)continue;
