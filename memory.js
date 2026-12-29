@@ -90,8 +90,16 @@ export function iniciarTarefa(item){ const d=load(); const p=d.pending.find(x=>!
 // Cancelar remove da fila (nao apaga resultado ja pronto); refazer zera
 // tentativas e a espera, pra fila tentar na hora de novo.
 export function cancelTask(item){ const d=load(); const antes=d.pending.length;
-  d.pending=d.pending.filter(x=>x.done||x.item!==item);
-  save(d); return {removed:antes-d.pending.length,tasks:d.pending.filter(x=>!x.done)}; }
+  // v180: cancelar uma etapa cancela tambem as seguintes abertas do grupo.
+  // Antes so ela saia e as seguintes ficavam abertas pra sempre sem rodar
+  // (a fila exige a anterior concluida com resultado) e nem "refaz" nelas
+  // destravava. Etapas anteriores ja concluidas e resultados ficam.
+  const alvo=d.pending.find(x=>!x.done&&x.item===item);
+  const canceladas=[];
+  d.pending=d.pending.filter(x=>{ if(x.done)return true;
+    const sai=(x.item===item)||!!(alvo&&alvo.grupo&&x.grupo===alvo.grupo&&x.etapa>=alvo.etapa);
+    if(sai)canceladas.push(x.item); return !sai; });
+  save(d); return {removed:antes-d.pending.length,canceladas,tasks:d.pending.filter(x=>!x.done)}; }
 export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.item===item);
   if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
     d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;});
