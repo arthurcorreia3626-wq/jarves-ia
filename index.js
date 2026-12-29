@@ -6775,7 +6775,7 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
     const guardar=(buf,tipo,voz)=>{ if(_cacheVoz.size>=50) _cacheVoz.delete(_cacheVoz.keys().next().value); _cacheVoz.set(chave,{buf,tipo,voz}); };
     // v196: voz neural masculina pt-BR (Antonio) rapida e natural como principal.
     // Antes so Gemini Charon: cota 429 derrubava pra voz lenta do aparelho.
-    try{
+    for(let _tent=0;_tent<3;_tent++) try{
       const {MsEdgeTTS,OUTPUT_FORMAT}=await import('msedge-tts');
       const tts=new MsEdgeTTS();
       await tts.setMetadata('pt-BR-AntonioNeural',OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
@@ -6791,7 +6791,7 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
       addLog('voz Antonio ok '+buf.length+' bytes');
       res.set({'Content-Type':'audio/mpeg','X-Jarves-Voz':'AntonioNeural','X-Jarves-Velocidade':'+35%'});
       return res.send(buf);
-    }catch(e){ addLog('voz Antonio falhou: '+e.message); }
+    }catch(e){ addLog('voz Antonio falhou tent '+(_tent+1)+': '+e.message); if(_tent<2) await new Promise(r=>setTimeout(r,600)); }
     // Reserva: Gemini Charon, instruido a falar rapido (cliente ainda acelera 1.15x)
     const modelos = ['gemini-2.5-flash-preview-tts','gemini-2.5-pro-preview-tts'];
     let ultimoErro = null;
