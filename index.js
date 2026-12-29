@@ -107,8 +107,8 @@ app.get('/holo-obj/:nome.webp',(req,res)=>{
   res.set({'Content-Type':'image/webp','Cache-Control':'public, max-age=31536000, immutable','Content-Length':_objCache[nome].length});
   return res.send(_objCache[nome]);
 });
-app.get('/sw.js',(req,res)=>res.type('application/javascript').send("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='jarves-v157').map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('install',e=>e.waitUntil(caches.open('jarves-v157').then(c=>c.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png','/holo-obj/moto.webp','/holo-obj/relogio.webp','/holo-obj/bicicleta.webp','/holo-obj/casa.webp','/holo-obj/carro.webp','/holo-obj/robo.webp','/holo/bonequinho.webp']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});"));
-app.get('/', (req,res)=>res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><title>Jarves — Minha IA</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#f9fafb;height:100dvh;display:flex;flex-direction:column}header{padding:16px;background:#111827}header small{display:block;color:#9ca3af}#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.45;white-space:pre-wrap}.eu{align-self:flex-end;background:#2563eb}.ia{align-self:flex-start;background:#1f2937}form{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#111827}#text{flex:1 1 100%;order:-1;border:1px solid #374151;background:#0b1220;color:#fff;border-radius:999px;padding:14px;font-size:16px}button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#22c55e;font-weight:700}#install{display:none;margin:10px 16px 0;padding:12px;background:#14532d;color:#fff}#bolha{position:fixed;right:16px;bottom:92px;width:58px;height:58px;border-radius:50%;background:#2563eb;color:#fff;font-size:26px;box-shadow:0 6px 20px #0008;z-index:9;transition:all .35s}#bolha.escutando{background:#0891b2;box-shadow:0 0 0 6px #22d3ee55,0 0 28px #22d3ee;animation:pulso 1.6s infinite}#bolha.ativa{width:150px;height:150px;font-size:64px;background:radial-gradient(circle,#38bdf8,#1d4ed8);box-shadow:0 0 0 10px #38bdf855,0 0 60px #38bdf8}@keyframes pulso{50%{box-shadow:0 0 0 12px #22d3ee33,0 0 36px #22d3ee}}#escutaBar{display:none;margin:10px 16px 0;padding:12px;border-radius:14px;background:#164e63;color:#ecfeff;position:relative;z-index:2}#escutaBar button{background:#f87171;color:#fff;margin-left:8px}#arq{display:none!important}#atalhos{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0b1220}#atalhos button{flex:0 0 auto;background:#1f2937;color:#f9fafb;font-weight:600}body{background:radial-gradient(circle at 50% 30%,#0a2a4a,#020617 70%)}h1{color:#38bdf8;text-shadow:0 0 18px #0ea5e9}.msg{border:1px solid #0ea5e955;box-shadow:0 0 14px #0ea5e933;background-color:rgba(31,41,55,.88)}.eu{background-color:rgba(37,99,235,.92)}#holo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.6}header,#chat,#atalhos,form,#install{position:relative;z-index:1}header,form{background:rgba(17,24,39,.9)}#atalhos{background:rgba(11,18,32,.75)}header{padding:5px 12px;background:rgba(2,12,27,.45);backdrop-filter:blur(4px);display:flex;gap:10px;align-items:baseline}header small{font-size:11px;letter-spacing:1px;color:#7dd3fc}#palco{position:fixed;top:44px;left:12px;z-index:2;pointer-events:none;max-width:70vw}#palcoTitulo,#etapas,#rotulos3d,#fazendo{display:none!important}#holoToque{position:fixed;left:0;right:0;top:calc(40px + 23dvh);bottom:148px;z-index:2;touch-action:none}#holoBotoes{position:fixed;right:10px;bottom:158px;z-index:4;display:flex;gap:8px}#holoBotoes button{width:44px;height:44px;border-radius:50%;background:rgba(8,47,73,.72);border:1px solid #0ea5e988;color:#e0f2fe;font-size:19px;padding:0;min-height:44px}#palcoTitulo{color:#7dd3fc;font-weight:700;text-shadow:0 0 14px #0ea5e9;font-size:15px}#etapas{display:none;margin-top:5px;flex-direction:row;flex-wrap:wrap;gap:3px;max-width:92vw}.etapa{color:#bae6fd;background:rgba(8,47,73,.55);border:1px solid #0ea5e966;border-radius:999px;padding:2px 7px;font-size:10px;width:fit-content;opacity:0;transform:translateX(-8px);transition:all .4s}.etapa.on{opacity:1;transform:none}.etapa.feita{color:#052e16;background:#22d3ee;border-color:#22d3ee;font-weight:700}#telinha{position:fixed;left:8px;bottom:124px;z-index:3;width:min(44vw,240px);background:rgba(2,12,27,.72);border:1px solid #0ea5e988;border-radius:16px;box-shadow:0 0 24px #0ea5e944;backdrop-filter:blur(6px);overflow:hidden}#telinhaTop{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;color:#7dd3fc;font-size:12px;font-weight:700;background:rgba(8,47,73,.6)}#telinhaBtn{background:#164e63;color:#ecfeff;min-height:28px;padding:2px 12px;font-size:14px}#chat{flex:none;height:15dvh;max-height:150px;padding:8px;gap:6px}#telinha.min #chat{display:none}#telinha.grande{width:min(92vw,520px)}#telinha.grande #chat{height:62dvh;max-height:none}.msg{max-width:94%;padding:7px 10px;font-size:13.5px;border-radius:13px}#atalhos{position:fixed;left:0;right:0;bottom:76px;z-index:2;padding:6px 10px;background:transparent}#atalhos button{background:rgba(8,47,73,.72);border:1px solid #0ea5e955;font-size:12px;min-height:34px;padding:5px 11px}form{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(2,12,27,.78);backdrop-filter:blur(6px);flex-wrap:nowrap;align-items:center}#text{flex:1 1 auto;order:0;padding:11px 14px;min-width:0}form button{min-height:42px;padding:8px 12px}#mic{flex:0 0 auto}#enviar{flex:0 0 auto}#bolha{bottom:190px;right:12px;width:52px;height:52px}#holo{opacity:.95}#holo3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}#rotulos3d{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}.rotulo3d{position:absolute;left:0;top:0;background:rgba(2,18,36,.85);border:1px solid rgba(56,189,248,.85);color:#cdefff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;letter-spacing:.4px;white-space:nowrap;opacity:0;box-shadow:0 0 14px rgba(14,165,233,.45)}.rotulo3d.entrando{border-color:#34d399;color:#a7f3d0}#holoFoto{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;object-position:center 30%;z-index:1;pointer-events:none;opacity:0;will-change:clip-path,transform,opacity,filter}#holoFoto.on{opacity:1}#fichaVeiculo{position:fixed;right:8px;top:52px;z-index:3;width:min(40vw,215px);background:rgba(2,18,36,.78);border:1px solid rgba(56,189,248,.85);border-radius:14px;padding:10px 12px;color:#e0f2fe;font-size:12px;line-height:1.55;box-shadow:0 0 24px rgba(14,165,233,.35);backdrop-filter:blur(6px);display:none}#fichaVeiculo b{color:#7dd3fc;font-size:14px}#fichaVeiculo .fonte{color:#93c5fd;font-size:10px;margin-top:6px}#trabalhando{position:fixed;top:36px;left:8px;right:8px;height:23dvh;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(2,12,27,.55);border:1px solid #0ea5e966;border-radius:16px;overflow:hidden;backdrop-filter:blur(5px);pointer-events:none}#trabalhando img{height:100%;width:100%;object-fit:cover;object-position:center 32%}#fazendo{color:#e0f2fe;font-size:14px;font-weight:700;line-height:1.35;padding-right:10px;text-shadow:0 0 12px #0ea5e9}#fazendo small{display:block;color:#7dd3fc;font-size:11px;letter-spacing:1px;margin-bottom:4px}#labFundo{position:fixed;top:calc(40px + 23dvh);bottom:148px;left:0;right:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 62% 16% at 50% 88%,rgba(14,165,233,.34),transparent 70%),radial-gradient(circle at 50% 42%,rgba(8,74,140,.42),transparent 62%),linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(180deg,rgba(2,18,38,.25),rgba(1,8,20,.72));background-size:auto,auto,44px 44px,44px 44px,auto;border-top:1px solid rgba(56,189,248,.16)}#labFundo:after{content:'';position:absolute;left:50%;bottom:7%;width:min(56vw,300px);height:34px;transform:translateX(-50%);border:2px solid rgba(56,189,248,.55);border-radius:50%;box-shadow:0 0 26px rgba(14,165,233,.55),inset 0 0 22px rgba(14,165,233,.4)}#holoVolume{position:fixed;top:calc(40px + 23dvh);bottom:148px;left:0;right:0;height:calc(100dvh - 23dvh - 188px);z-index:1;pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}#holoVolume img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center center;pointer-events:none}#holoFoto{top:calc(40px + 23dvh);bottom:148px;left:0;right:0;width:100%;height:calc(100dvh - 23dvh - 188px);object-fit:contain;object-position:center center}#palco{top:calc(40px + 23dvh + 6px)}#fichaVeiculo{display:none!important}#telinha{width:min(38vw,200px);max-height:24dvh}#telinha #chat{height:10dvh}@media(max-width:480px){#foto,#tela,#alarmeBtn{display:none}#telinha{bottom:124px}}</style></head><body><canvas id="holo"></canvas><div id="labFundo" aria-hidden="true"></div><img id="holoFoto" alt="" aria-hidden="true"><canvas id="holo3d"></canvas><div id="rotulos3d"></div><header><b>⚙️ Jarves</b><small id="reguaHud">v157 · pronta</small></header><div id="trabalhando"><img src="/holo/bonequinho.webp" alt=""><div id="fazendo"><small>⚙️ JARVES TRABALHANDO</small><span id="fazendoTxt">Pronta, Senhor Chefe — manda a ordem que eu mostro em 3D aqui embaixo.</span></div></div><button id="install">Instalar no celular</button><div id="escutaBar">🎙️ <b>Escuta ligada</b> — microfone aberto enquanto a Jarves estiver aberta. Fala <b>“Jarves”</b> que eu acordo.<button type="button" id="escutaOff">Desligar escuta</button></div><div id="fichaVeiculo"></div><div id="palco"><div id="estadoAudio" style="color:#a5f3fc;background:rgba(8,47,73,.65);border:1px solid #22d3ee88;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;width:fit-content;margin-bottom:6px">⚙️ Pronta, Senhor Chefe</div><div id="palcoTitulo">🧊 Palco da Jarves — manda “criar” alguma coisa</div><div id="etapas"></div></div><div id="holoToque" aria-hidden="true"></div><div id="holoBotoes"><button type="button" id="holoDesmontar" title="Montar/desmontar">🧩</button><button type="button" id="holoReset" title="Voltar">⟲</button></div><div id="telinha" class="min"><div id="telinhaTop"><span>💬 Conversa</span><span><button type="button" id="telinhaGrande" title="Expandir">⛶</button> <button type="button" id="telinhaBtn" title="Minimizar">–</button></span></div><main id="chat"><div class="msg ia">Fala, Senhor Chefe. Sou tua IA. Manda tua pergunta ou toca num atalho aqui embaixo. Fala “ajuda” que eu mostro tudo que sei fazer.</div></main></div><nav id="atalhos"><button type="button" data-cmd="ajuda">❓ Ajuda</button><button type="button" data-cmd="meu dia">☀️ Meu dia</button><button type="button" data-cmd="minhas 3 ações de hoje">🎯 3 ações de hoje</button><button type="button" data-cmd="que horas são">🕐 Que horas</button><button type="button" data-cmd="meus alarmes">⏰ Meus alarmes</button><button type="button" data-cmd="minhas tarefas">📋 Minhas tarefas</button><button type="button" data-cmd="resultados">✅ Resultados</button><button type="button" data-cmd="avisa quando terminar">🔔 Avisar quando terminar</button><button type="button" data-cmd="cria documento">🗂️ Criar documento no Drive</button><button type="button" data-cmd="agenda trabalho amanhã às 7h: escreve 3 ideias de post pra loja de achadinhos pra casa">🗓️ Agendar trabalho</button><button type="button" data-cmd="o que tu lembra">🧠 Minha memória</button><button type="button" data-cmd="abrir youtube">▶️ YouTube</button><button type="button" data-cmd="meu instagram">📸 Meu Instagram</button><button type="button" data-cmd="minha loja">🛍️ Minha loja</button><button type="button" data-cmd="minha lista">🛒 Lista</button><button type="button" data-cmd="meu saldo">💰 Dinheiro</button><button type="button" data-cmd="calcula 20% de 150">🧮 Conta</button><button type="button" data-cmd="voz">🔊 Voz</button><button type="button" data-cmd="meus compromissos">📅 Agenda</button><button type="button" data-cmd="minhas notas">📝 Notas</button><button type="button" data-cmd="meu backup">💾 Backup</button><button type="button" data-cmd="restaurar backup">♻️ Restaurar</button><button type="button" data-cmd="minha conversa">💬 Conversa</button><button type="button" data-cmd="copia conversa">📤 Exportar conversa</button><button type="button" data-cmd="resume esse texto">📝 Resumir texto</button><button type="button" data-cmd="traduz">🌐 Traduzir</button><button type="button" data-cmd="corrige">✍️ Corrigir texto</button><button type="button" data-cmd="hashtags fone bluetooth sem fio">#️⃣ Hashtags</button><button type="button" data-cmd="foco 25 minutos">🎯 Foco 25min</button><button type="button" data-cmd="converte 5 km em milhas">🔁 Conversor</button><button type="button" data-cmd="gera senha">🔐 Senha forte</button><button type="button" data-cmd="anúncio fone bluetooth sem fio 49,90">📣 Anúncio</button><button type="button" data-cmd="roteiro fone bluetooth sem fio 49,90">🎬 Roteiro vídeo</button><button type="button" data-cmd="lucro compro 30 vendo 50">📈 Lucro</button><button type="button" data-cmd="desconto 20% de 150">🏷️ Desconto</button><button type="button" data-cmd="meta 1000 comissão 5">🏆 Meta vendas</button><button type="button" data-cmd="plano de posts">🗓️ Plano posts</button><button type="button" data-cmd="legenda fone bluetooth 49,90">✍️ Legenda</button><button type="button" data-cmd="resposta preço fone bluetooth 49,90">💬 Resposta</button><button type="button" data-cmd="titulo fone bluetooth sem fio 49,90">🔎 Título</button><button type="button" data-cmd="bio achadinhos pra casa">🪪 Bio loja</button><button type="button" data-cmd="descrição youtube fone bluetooth sem fio 49,90">▶️ Descrição YT</button><button type="button" data-cmd="gancho fone bluetooth sem fio 49,90">🎣 Gancho vídeo</button><button type="button" data-cmd="stories fone bluetooth sem fio 49,90">📱 Stories</button><button type="button" data-cmd="minha semana">📊 Semana</button><button type="button" data-cmd="quem te criou">👑 Meu criador</button><button type="button" data-cmd="compara 500g 12,90 com 1kg 22,90">⚖️ Comparar preço</button><button type="button" data-cmd="minhas lojas">🏬 Minhas lojas</button><button type="button" data-cmd="pacote pros manos">📦 Pros manos</button><button type="button" data-cmd="montagem 3d">🧊 Holograma 3D</button><button type="button" data-cmd="sincroniza memória">🔄 Sincroniza memória</button><button type="button" data-cmd="procura aniversário">🔎 Procura</button><button type="button" data-cmd="status">📟 Status</button><button type="button" data-cmd="testa tudo">🩺 Testa tudo</button><button type="button" data-cmd="testa celular">📱 Testa celular</button><button type="button" data-cmd="orçamento vídeo de divulgação 150; capa do vídeo 50">🧾 Orçamento</button><button type="button" data-cmd="cobrança vídeo de divulgação 150">💸 Cobrança</button><button type="button" data-cmd="proposta edição de vídeo 50 em 2 dias">🤝 Proposta</button><button type="button" data-cmd="entrega vídeo de divulgação">✅ Entrega</button><button type="button" data-cmd="recibo vídeo de divulgação 150 pix">🧾 Recibo</button><button type="button" data-cmd="meus fiados">📒 Fiados</button><button type="button" data-cmd="minhas vendas">💵 Vendas</button><button type="button" data-cmd="minhas contas">📄 Contas</button><button type="button" data-cmd="meus pedidos">📦 Pedidos</button><button type="button" data-cmd="meus clientes">👥 Clientes</button><button type="button" data-cmd="meus links">🔗 Meus links</button><button type="button" data-cmd="taxa vendo 100 taxa 14% frete 20 custo 40">🧮 Taxa anúncio</button><button type="button" data-cmd="meu placar">🏅 Placar</button><button type="button" data-cmd="meu estoque">📦 Estoque</button><button type="button" data-cmd="meu cofrinho">🐷 Cofrinho</button><button type="button" data-cmd="minhas ideias">💡 Ideias</button><button type="button" data-cmd="meus aniversários">🎂 Aniversários</button><button type="button" data-cmd="status whatsapp fone bluetooth sem fio 49,90">📲 Status Whats</button><button type="button" data-cmd="link whatsapp 81999998888 quero o fone bluetooth">🔗 Link Whats</button><button type="button" data-cmd="pix copia e cola loja@exemplo.com 49,90 fone bluetooth">💠 Pix copia e cola</button><button type="button" data-cmd="oferta de 79,90 por 49,90 fone bluetooth sem fio">🔥 Oferta pronta</button><button type="button" data-cmd="cupom fone bluetooth 49,90 desconto 10% codigo CHEFE10 validade 7 dias">🎟️ Cupom pronto</button><button type="button" data-cmd="sorteio fone bluetooth sem fio em 7 dias">🎁 Sorteio pronto</button><button type="button" data-cmd="instalar jarves">📲 Instalar app</button><button type="button" data-cmd="minha fila">📥 Minha fila</button><button type="button" data-cmd="testar voz">🎙️ Testar voz</button><button type="button" data-cmd="voz masculina">🎩 Voz mordomo</button><button type="button" data-cmd="ativar escuta">👂 Ativar escuta</button><button type="button" data-cmd="ler minha tela">🖥️ Ler minha tela</button><button type="button" data-cmd="app android">📱 App Android</button><button type="button" data-cmd="alarme em 1 minuto pra testar">⏰ Alarme 1min</button><button type="button" data-cmd="assistente padrão">🤖 Assistente padrão</button><button type="button" data-cmd="conectar casa tudo">🏠 Conectar casa tudo</button><button type="button" data-cmd="administrar casa">🏠 Administrar casa</button><button type="button" data-cmd="conectar mibo">📷 Mibo Smart</button><button type="button" data-cmd="vincular google home">🏠 Google Home</button><button type="button" data-cmd="minhas câmeras">📷 Minhas câmeras</button><button type="button" data-cmd="minha casa">🏠 Minha casa</button><button type="button" data-cmd="descobrir aparelhos">🏠 Descobrir aparelhos</button><button type="button" data-cmd="ligar tv">💡 Ligar aparelho</button><button type="button" data-cmd="criar uma moto">🧊 Criar 3D</button><button type="button" data-cmd="pesquisa com fontes fone bluetooth mais vendido hoje">🔎 Pesquisa com fontes</button><button type="button" data-cmd="trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🛠️ Trabalha nisso</button><button type="button" data-cmd="todo dia às 7h trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🔁 Rotina 7h</button><button type="button" data-cmd="toda segunda às 7h trabalha nisso: escreve o plano de posts da semana pra loja de achadinhos pra casa">🔁 Rotina segunda 7h</button><button type="button" data-cmd="todo dia 5 às 9h trabalha nisso: confere as contas e o resumo do mês da loja">🔁 Rotina mensal dia 5</button><button type="button" data-cmd="minhas rotinas">🔁 Minhas rotinas</button><button type="button" data-cmd="pausa rotina 1">⏸️ Pausar rotina 1</button><button type="button" data-cmd="retoma rotina 1">▶️ Retomar rotina 1</button><button type="button" data-cmd="ativar modo segurança">🛡️ Modo segurança</button><button type="button" data-cmd="minhas ias">🤖 Minhas IAs</button><button type="button" data-cmd="atualizar jarves">🔄 Atualizar Jarves</button><button type="button" data-cmd="contas conectadas">🔗 Contas conectadas</button><button type="button" data-cmd="memória permanente">🧠 Memória permanente</button><button type="button" data-cmd="agenda google">📅 Agenda Google</button><button type="button" data-cmd="meus emails">📧 Meus emails</button><button type="button" data-cmd="meus arquivos">🗂️ Meus arquivos</button><button type="button" data-cmd="meu canal">▶️ Meu canal</button><button type="button" data-cmd="meu google">🌐 Meu Google</button><button type="button" data-cmd="marca na agenda">📅 Marcar na agenda</button><button type="button" data-cmd="manda email">📧 Mandar email</button></nav><button id="bolha" title="Falar com a Jarves">⚙️</button><form id="form"><input id="text" placeholder="Escreve aqui..." autocomplete="off"><button type="button" id="mic" title="Falar">🎤 Áudio</button><button type="button" id="foto" title="Mandar foto">📷</button><input type="file" id="arq" accept="image/*" hidden><button type="button" id="tela" title="Ler minha tela">🖥️</button><button type="button" id="alarmeBtn" title="Alarme">⏰</button><button type="submit" id="enviar">Enviar ➤</button></form><script>try{['moto','bicicleta','casa','carro'].forEach(function(n){const _pre=new Image();_pre.src='/holo-obj/'+n+'.webp'})}catch(e){}iniciarHolo();sincronizarMemoria(true);setTimeout(function(){verificarVersaoNova()},2500);sincronizarRotinas();setTimeout(function(){anunciarResultados()},1200);setInterval(function(){anunciarResultados()},45000);(function(){const tl=document.getElementById('telinha'),b=document.getElementById('telinhaBtn'),g=document.getElementById('telinhaGrande');if(b)b.onclick=function(){tl.classList.toggle('min');b.textContent=tl.classList.contains('min')?'+':'–'};if(g)g.onclick=function(){tl.classList.remove('min');tl.classList.toggle('grande')};})();(function(){var f=document.getElementById('fazendoTxt'),e=document.getElementById('estadoAudio'),t=document.getElementById('palcoTitulo');function upd(){var v=(t&&/Montando|Demonstrando|conclu/i.test(t.textContent))?t.textContent:((e&&e.textContent)||'');if(f&&v)f.textContent=v.replace(/^[^A-Za-zÀ-ú]+/,'')}try{new MutationObserver(upd).observe(e,{childList:true,characterData:true,subtree:true});new MutationObserver(upd).observe(t,{childList:true,characterData:true,subtree:true})}catch(x){}upd();})();const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');function gravarHistorico(t,c){try{if(!t||t==='Pensando...')return;const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');h.push({t:t,c:c,at:Date.now()});localStorage.setItem('jarves-historico',JSON.stringify(h.slice(-100)))}catch(e){}}function add(t,c,guardar){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(guardar!==false)gravarHistorico(t,c);return d}(function(){try{const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');if(h.length){chat.innerHTML='';h.forEach(function(m){add(m.t,m.c==='eu'?'eu':'ia',false)});add('↩️ Voltei, Senhor Chefe — restaurei nossa conversa anterior ('+h.length+' mensagens guardadas neste aparelho). Fala “limpar conversa” pra apagar.','ia',false)}}catch(e){}})();function vozesPtBr(){try{return (speechSynthesis.getVoices()||[]).filter(function(v){return /^pt/i.test(v.lang||'')})}catch(e){return[]}}
+app.get('/sw.js',(req,res)=>res.type('application/javascript').send("self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='jarves-v158').map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('install',e=>e.waitUntil(caches.open('jarves-v158').then(c=>c.addAll(['/','/manifest.json','/icon-192.png','/icon-512.png','/holo-obj/moto.webp','/holo-obj/relogio.webp','/holo-obj/bicicleta.webp','/holo-obj/casa.webp','/holo-obj/carro.webp','/holo-obj/robo.webp','/holo/bonequinho.webp']))));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});"));
+app.get('/', (req,res)=>res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><title>Jarves — Minha IA</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png"><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#f9fafb;height:100dvh;display:flex;flex-direction:column}header{padding:16px;background:#111827}header small{display:block;color:#9ca3af}#chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{max-width:88%;padding:12px 14px;border-radius:18px;line-height:1.45;white-space:pre-wrap}.eu{align-self:flex-end;background:#2563eb}.ia{align-self:flex-start;background:#1f2937}form{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#111827}#text{flex:1 1 100%;order:-1;border:1px solid #374151;background:#0b1220;color:#fff;border-radius:999px;padding:14px;font-size:16px}button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#22c55e;font-weight:700}#install{display:none;margin:10px 16px 0;padding:12px;background:#14532d;color:#fff}#bolha{position:fixed;right:16px;bottom:92px;width:58px;height:58px;border-radius:50%;background:#2563eb;color:#fff;font-size:26px;box-shadow:0 6px 20px #0008;z-index:9;transition:all .35s}#bolha.escutando{background:#0891b2;box-shadow:0 0 0 6px #22d3ee55,0 0 28px #22d3ee;animation:pulso 1.6s infinite}#bolha.ativa{width:150px;height:150px;font-size:64px;background:radial-gradient(circle,#38bdf8,#1d4ed8);box-shadow:0 0 0 10px #38bdf855,0 0 60px #38bdf8}@keyframes pulso{50%{box-shadow:0 0 0 12px #22d3ee33,0 0 36px #22d3ee}}#escutaBar{display:none;margin:10px 16px 0;padding:12px;border-radius:14px;background:#164e63;color:#ecfeff;position:relative;z-index:2}#escutaBar button{background:#f87171;color:#fff;margin-left:8px}#arq{display:none!important}#atalhos{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;background:#0b1220}#atalhos button{flex:0 0 auto;background:#1f2937;color:#f9fafb;font-weight:600}body{background:radial-gradient(circle at 50% 30%,#0a2a4a,#020617 70%)}h1{color:#38bdf8;text-shadow:0 0 18px #0ea5e9}.msg{border:1px solid #0ea5e955;box-shadow:0 0 14px #0ea5e933;background-color:rgba(31,41,55,.88)}.eu{background-color:rgba(37,99,235,.92)}#holo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.6}header,#chat,#atalhos,form,#install{position:relative;z-index:1}header,form{background:rgba(17,24,39,.9)}#atalhos{background:rgba(11,18,32,.75)}header{padding:5px 12px;background:rgba(2,12,27,.45);backdrop-filter:blur(4px);display:flex;gap:10px;align-items:baseline}header small{font-size:11px;letter-spacing:1px;color:#7dd3fc}#palco{position:fixed;top:44px;left:12px;z-index:2;pointer-events:none;max-width:70vw}#palcoTitulo,#etapas,#rotulos3d,#fazendo{display:none!important}#holoToque{position:fixed;left:0;right:0;top:calc(40px + 23dvh);bottom:148px;z-index:2;touch-action:none}#holoBotoes{position:fixed;right:10px;bottom:158px;z-index:4;display:flex;gap:8px}#holoBotoes button{width:44px;height:44px;border-radius:50%;background:rgba(8,47,73,.72);border:1px solid #0ea5e988;color:#e0f2fe;font-size:19px;padding:0;min-height:44px}#palcoTitulo{color:#7dd3fc;font-weight:700;text-shadow:0 0 14px #0ea5e9;font-size:15px}#etapas{display:none;margin-top:5px;flex-direction:row;flex-wrap:wrap;gap:3px;max-width:92vw}.etapa{color:#bae6fd;background:rgba(8,47,73,.55);border:1px solid #0ea5e966;border-radius:999px;padding:2px 7px;font-size:10px;width:fit-content;opacity:0;transform:translateX(-8px);transition:all .4s}.etapa.on{opacity:1;transform:none}.etapa.feita{color:#052e16;background:#22d3ee;border-color:#22d3ee;font-weight:700}#telinha{position:fixed;left:8px;bottom:124px;z-index:3;width:min(44vw,240px);background:rgba(2,12,27,.72);border:1px solid #0ea5e988;border-radius:16px;box-shadow:0 0 24px #0ea5e944;backdrop-filter:blur(6px);overflow:hidden}#telinhaTop{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;color:#7dd3fc;font-size:12px;font-weight:700;background:rgba(8,47,73,.6)}#telinhaBtn{background:#164e63;color:#ecfeff;min-height:28px;padding:2px 12px;font-size:14px}#chat{flex:none;height:15dvh;max-height:150px;padding:8px;gap:6px}#telinha.min #chat{display:none}#telinha.grande{width:min(92vw,520px)}#telinha.grande #chat{height:62dvh;max-height:none}.msg{max-width:94%;padding:7px 10px;font-size:13.5px;border-radius:13px}#atalhos{position:fixed;left:0;right:0;bottom:76px;z-index:2;padding:6px 10px;background:transparent}#atalhos button{background:rgba(8,47,73,.72);border:1px solid #0ea5e955;font-size:12px;min-height:34px;padding:5px 11px}form{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(2,12,27,.78);backdrop-filter:blur(6px);flex-wrap:nowrap;align-items:center}#text{flex:1 1 auto;order:0;padding:11px 14px;min-width:0}form button{min-height:42px;padding:8px 12px}#mic{flex:0 0 auto}#enviar{flex:0 0 auto}#bolha{bottom:190px;right:12px;width:52px;height:52px}#holo{opacity:.95}#holo3d{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}#rotulos3d{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}.rotulo3d{position:absolute;left:0;top:0;background:rgba(2,18,36,.85);border:1px solid rgba(56,189,248,.85);color:#cdefff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;letter-spacing:.4px;white-space:nowrap;opacity:0;box-shadow:0 0 14px rgba(14,165,233,.45)}.rotulo3d.entrando{border-color:#34d399;color:#a7f3d0}#holoFoto{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;object-position:center 30%;z-index:1;pointer-events:none;opacity:0;will-change:clip-path,transform,opacity,filter}#holoFoto.on{opacity:1}#fichaVeiculo{position:fixed;right:8px;top:52px;z-index:3;width:min(40vw,215px);background:rgba(2,18,36,.78);border:1px solid rgba(56,189,248,.85);border-radius:14px;padding:10px 12px;color:#e0f2fe;font-size:12px;line-height:1.55;box-shadow:0 0 24px rgba(14,165,233,.35);backdrop-filter:blur(6px);display:none}#fichaVeiculo b{color:#7dd3fc;font-size:14px}#fichaVeiculo .fonte{color:#93c5fd;font-size:10px;margin-top:6px}#trabalhando{position:fixed;top:36px;left:8px;right:8px;height:23dvh;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(2,12,27,.55);border:1px solid #0ea5e966;border-radius:16px;overflow:hidden;backdrop-filter:blur(5px);pointer-events:none}#trabalhando img{height:100%;width:100%;object-fit:cover;object-position:center 32%}#fazendo{color:#e0f2fe;font-size:14px;font-weight:700;line-height:1.35;padding-right:10px;text-shadow:0 0 12px #0ea5e9}#fazendo small{display:block;color:#7dd3fc;font-size:11px;letter-spacing:1px;margin-bottom:4px}#labFundo{position:fixed;top:calc(40px + 23dvh);bottom:148px;left:0;right:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 62% 16% at 50% 88%,rgba(14,165,233,.34),transparent 70%),radial-gradient(circle at 50% 42%,rgba(8,74,140,.42),transparent 62%),linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(180deg,rgba(2,18,38,.25),rgba(1,8,20,.72));background-size:auto,auto,44px 44px,44px 44px,auto;border-top:1px solid rgba(56,189,248,.16)}#labFundo:after{content:'';position:absolute;left:50%;bottom:7%;width:min(56vw,300px);height:34px;transform:translateX(-50%);border:2px solid rgba(56,189,248,.55);border-radius:50%;box-shadow:0 0 26px rgba(14,165,233,.55),inset 0 0 22px rgba(14,165,233,.4)}#holoVolume{position:fixed;top:calc(40px + 23dvh);bottom:148px;left:0;right:0;height:calc(100dvh - 23dvh - 188px);z-index:1;pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}#holoVolume img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center center;pointer-events:none}#holoFoto{top:calc(40px + 23dvh);bottom:148px;left:0;right:0;width:100%;height:calc(100dvh - 23dvh - 188px);object-fit:contain;object-position:center center}#palco{top:calc(40px + 23dvh + 6px)}#fichaVeiculo{display:none!important}#telinha{width:min(38vw,200px);max-height:24dvh}#telinha #chat{height:10dvh}@media(max-width:480px){#foto,#tela,#alarmeBtn{display:none}#telinha{bottom:124px}}</style></head><body><canvas id="holo"></canvas><div id="labFundo" aria-hidden="true"></div><img id="holoFoto" alt="" aria-hidden="true"><canvas id="holo3d"></canvas><div id="rotulos3d"></div><header><b>⚙️ Jarves</b><small id="reguaHud">v158 · pronta</small></header><div id="trabalhando"><img src="/holo/bonequinho.webp" alt=""><div id="fazendo"><small>⚙️ JARVES TRABALHANDO</small><span id="fazendoTxt">Pronta, Senhor Chefe — manda a ordem que eu mostro em 3D aqui embaixo.</span></div></div><button id="install">Instalar no celular</button><div id="escutaBar">🎙️ <b>Escuta ligada</b> — microfone aberto enquanto a Jarves estiver aberta. Fala <b>“Jarves”</b> que eu acordo.<button type="button" id="escutaOff">Desligar escuta</button></div><div id="fichaVeiculo"></div><div id="palco"><div id="estadoAudio" style="color:#a5f3fc;background:rgba(8,47,73,.65);border:1px solid #22d3ee88;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;width:fit-content;margin-bottom:6px">⚙️ Pronta, Senhor Chefe</div><div id="palcoTitulo">🧊 Palco da Jarves — manda “criar” alguma coisa</div><div id="etapas"></div></div><div id="holoToque" aria-hidden="true"></div><div id="holoBotoes"><button type="button" id="holoDesmontar" title="Montar/desmontar">🧩</button><button type="button" id="holoReset" title="Voltar">⟲</button></div><div id="telinha" class="min"><div id="telinhaTop"><span>💬 Conversa</span><span><button type="button" id="telinhaGrande" title="Expandir">⛶</button> <button type="button" id="telinhaBtn" title="Minimizar">–</button></span></div><main id="chat"><div class="msg ia">Fala, Senhor Chefe. Sou tua IA. Manda tua pergunta ou toca num atalho aqui embaixo. Fala “ajuda” que eu mostro tudo que sei fazer.</div></main></div><nav id="atalhos"><button type="button" data-cmd="ajuda">❓ Ajuda</button><button type="button" data-cmd="meu dia">☀️ Meu dia</button><button type="button" data-cmd="minhas 3 ações de hoje">🎯 3 ações de hoje</button><button type="button" data-cmd="que horas são">🕐 Que horas</button><button type="button" data-cmd="meus alarmes">⏰ Meus alarmes</button><button type="button" data-cmd="minhas tarefas">📋 Minhas tarefas</button><button type="button" data-cmd="resultados">✅ Resultados</button><button type="button" data-cmd="avisa quando terminar">🔔 Avisar quando terminar</button><button type="button" data-cmd="cria documento">🗂️ Criar documento no Drive</button><button type="button" data-cmd="agenda trabalho amanhã às 7h: escreve 3 ideias de post pra loja de achadinhos pra casa">🗓️ Agendar trabalho</button><button type="button" data-cmd="o que tu lembra">🧠 Minha memória</button><button type="button" data-cmd="abrir youtube">▶️ YouTube</button><button type="button" data-cmd="meu instagram">📸 Meu Instagram</button><button type="button" data-cmd="minha loja">🛍️ Minha loja</button><button type="button" data-cmd="minha lista">🛒 Lista</button><button type="button" data-cmd="meu saldo">💰 Dinheiro</button><button type="button" data-cmd="calcula 20% de 150">🧮 Conta</button><button type="button" data-cmd="voz">🔊 Voz</button><button type="button" data-cmd="meus compromissos">📅 Agenda</button><button type="button" data-cmd="minhas notas">📝 Notas</button><button type="button" data-cmd="meu backup">💾 Backup</button><button type="button" data-cmd="restaurar backup">♻️ Restaurar</button><button type="button" data-cmd="minha conversa">💬 Conversa</button><button type="button" data-cmd="copia conversa">📤 Exportar conversa</button><button type="button" data-cmd="resume esse texto">📝 Resumir texto</button><button type="button" data-cmd="traduz">🌐 Traduzir</button><button type="button" data-cmd="corrige">✍️ Corrigir texto</button><button type="button" data-cmd="hashtags fone bluetooth sem fio">#️⃣ Hashtags</button><button type="button" data-cmd="foco 25 minutos">🎯 Foco 25min</button><button type="button" data-cmd="converte 5 km em milhas">🔁 Conversor</button><button type="button" data-cmd="gera senha">🔐 Senha forte</button><button type="button" data-cmd="anúncio fone bluetooth sem fio 49,90">📣 Anúncio</button><button type="button" data-cmd="roteiro fone bluetooth sem fio 49,90">🎬 Roteiro vídeo</button><button type="button" data-cmd="lucro compro 30 vendo 50">📈 Lucro</button><button type="button" data-cmd="desconto 20% de 150">🏷️ Desconto</button><button type="button" data-cmd="meta 1000 comissão 5">🏆 Meta vendas</button><button type="button" data-cmd="plano de posts">🗓️ Plano posts</button><button type="button" data-cmd="legenda fone bluetooth 49,90">✍️ Legenda</button><button type="button" data-cmd="resposta preço fone bluetooth 49,90">💬 Resposta</button><button type="button" data-cmd="titulo fone bluetooth sem fio 49,90">🔎 Título</button><button type="button" data-cmd="bio achadinhos pra casa">🪪 Bio loja</button><button type="button" data-cmd="descrição youtube fone bluetooth sem fio 49,90">▶️ Descrição YT</button><button type="button" data-cmd="gancho fone bluetooth sem fio 49,90">🎣 Gancho vídeo</button><button type="button" data-cmd="stories fone bluetooth sem fio 49,90">📱 Stories</button><button type="button" data-cmd="minha semana">📊 Semana</button><button type="button" data-cmd="quem te criou">👑 Meu criador</button><button type="button" data-cmd="compara 500g 12,90 com 1kg 22,90">⚖️ Comparar preço</button><button type="button" data-cmd="minhas lojas">🏬 Minhas lojas</button><button type="button" data-cmd="pacote pros manos">📦 Pros manos</button><button type="button" data-cmd="montagem 3d">🧊 Holograma 3D</button><button type="button" data-cmd="sincroniza memória">🔄 Sincroniza memória</button><button type="button" data-cmd="procura aniversário">🔎 Procura</button><button type="button" data-cmd="status">📟 Status</button><button type="button" data-cmd="testa tudo">🩺 Testa tudo</button><button type="button" data-cmd="testa celular">📱 Testa celular</button><button type="button" data-cmd="orçamento vídeo de divulgação 150; capa do vídeo 50">🧾 Orçamento</button><button type="button" data-cmd="cobrança vídeo de divulgação 150">💸 Cobrança</button><button type="button" data-cmd="proposta edição de vídeo 50 em 2 dias">🤝 Proposta</button><button type="button" data-cmd="entrega vídeo de divulgação">✅ Entrega</button><button type="button" data-cmd="recibo vídeo de divulgação 150 pix">🧾 Recibo</button><button type="button" data-cmd="meus fiados">📒 Fiados</button><button type="button" data-cmd="minhas vendas">💵 Vendas</button><button type="button" data-cmd="minhas contas">📄 Contas</button><button type="button" data-cmd="meus pedidos">📦 Pedidos</button><button type="button" data-cmd="meus clientes">👥 Clientes</button><button type="button" data-cmd="meus links">🔗 Meus links</button><button type="button" data-cmd="taxa vendo 100 taxa 14% frete 20 custo 40">🧮 Taxa anúncio</button><button type="button" data-cmd="meu placar">🏅 Placar</button><button type="button" data-cmd="meu estoque">📦 Estoque</button><button type="button" data-cmd="meu cofrinho">🐷 Cofrinho</button><button type="button" data-cmd="minhas ideias">💡 Ideias</button><button type="button" data-cmd="meus aniversários">🎂 Aniversários</button><button type="button" data-cmd="status whatsapp fone bluetooth sem fio 49,90">📲 Status Whats</button><button type="button" data-cmd="link whatsapp 81999998888 quero o fone bluetooth">🔗 Link Whats</button><button type="button" data-cmd="pix copia e cola loja@exemplo.com 49,90 fone bluetooth">💠 Pix copia e cola</button><button type="button" data-cmd="oferta de 79,90 por 49,90 fone bluetooth sem fio">🔥 Oferta pronta</button><button type="button" data-cmd="cupom fone bluetooth 49,90 desconto 10% codigo CHEFE10 validade 7 dias">🎟️ Cupom pronto</button><button type="button" data-cmd="sorteio fone bluetooth sem fio em 7 dias">🎁 Sorteio pronto</button><button type="button" data-cmd="instalar jarves">📲 Instalar app</button><button type="button" data-cmd="minha fila">📥 Minha fila</button><button type="button" data-cmd="testar voz">🎙️ Testar voz</button><button type="button" data-cmd="voz masculina">🎩 Voz mordomo</button><button type="button" data-cmd="ativar escuta">👂 Ativar escuta</button><button type="button" data-cmd="ler minha tela">🖥️ Ler minha tela</button><button type="button" data-cmd="app android">📱 App Android</button><button type="button" data-cmd="alarme em 1 minuto pra testar">⏰ Alarme 1min</button><button type="button" data-cmd="assistente padrão">🤖 Assistente padrão</button><button type="button" data-cmd="conectar casa tudo">🏠 Conectar casa tudo</button><button type="button" data-cmd="administrar casa">🏠 Administrar casa</button><button type="button" data-cmd="conectar mibo">📷 Mibo Smart</button><button type="button" data-cmd="vincular google home">🏠 Google Home</button><button type="button" data-cmd="minhas câmeras">📷 Minhas câmeras</button><button type="button" data-cmd="minha casa">🏠 Minha casa</button><button type="button" data-cmd="descobrir aparelhos">🏠 Descobrir aparelhos</button><button type="button" data-cmd="ligar tv">💡 Ligar aparelho</button><button type="button" data-cmd="criar uma moto">🧊 Criar 3D</button><button type="button" data-cmd="pesquisa com fontes fone bluetooth mais vendido hoje">🔎 Pesquisa com fontes</button><button type="button" data-cmd="trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🛠️ Trabalha nisso</button><button type="button" data-cmd="todo dia às 7h trabalha nisso: escreve 3 ideias de post pra loja de achadinhos pra casa">🔁 Rotina 7h</button><button type="button" data-cmd="toda segunda às 7h trabalha nisso: escreve o plano de posts da semana pra loja de achadinhos pra casa">🔁 Rotina segunda 7h</button><button type="button" data-cmd="todo dia 5 às 9h trabalha nisso: confere as contas e o resumo do mês da loja">🔁 Rotina mensal dia 5</button><button type="button" data-cmd="minhas rotinas">🔁 Minhas rotinas</button><button type="button" data-cmd="pausa rotina 1">⏸️ Pausar rotina 1</button><button type="button" data-cmd="retoma rotina 1">▶️ Retomar rotina 1</button><button type="button" data-cmd="ativar modo segurança">🛡️ Modo segurança</button><button type="button" data-cmd="minhas ias">🤖 Minhas IAs</button><button type="button" data-cmd="atualizar jarves">🔄 Atualizar Jarves</button><button type="button" data-cmd="contas conectadas">🔗 Contas conectadas</button><button type="button" data-cmd="memória permanente">🧠 Memória permanente</button><button type="button" data-cmd="agenda google">📅 Agenda Google</button><button type="button" data-cmd="meus emails">📧 Meus emails</button><button type="button" data-cmd="meus arquivos">🗂️ Meus arquivos</button><button type="button" data-cmd="meu canal">▶️ Meu canal</button><button type="button" data-cmd="meu google">🌐 Meu Google</button><button type="button" data-cmd="marca na agenda">📅 Marcar na agenda</button><button type="button" data-cmd="manda email">📧 Mandar email</button></nav><button id="bolha" title="Falar com a Jarves">⚙️</button><form id="form"><input id="text" placeholder="Escreve aqui..." autocomplete="off"><button type="button" id="mic" title="Falar">🎤 Áudio</button><button type="button" id="foto" title="Mandar foto">📷</button><input type="file" id="arq" accept="image/*" hidden><button type="button" id="tela" title="Ler minha tela">🖥️</button><button type="button" id="alarmeBtn" title="Alarme">⏰</button><button type="submit" id="enviar">Enviar ➤</button></form><script>try{['moto','bicicleta','casa','carro'].forEach(function(n){const _pre=new Image();_pre.src='/holo-obj/'+n+'.webp'})}catch(e){}iniciarHolo();sincronizarMemoria(true);setTimeout(function(){verificarVersaoNova()},2500);sincronizarRotinas();setTimeout(function(){anunciarResultados()},1200);setInterval(function(){anunciarResultados()},45000);(function(){const tl=document.getElementById('telinha'),b=document.getElementById('telinhaBtn'),g=document.getElementById('telinhaGrande');if(b)b.onclick=function(){tl.classList.toggle('min');b.textContent=tl.classList.contains('min')?'+':'–'};if(g)g.onclick=function(){tl.classList.remove('min');tl.classList.toggle('grande')};})();(function(){var f=document.getElementById('fazendoTxt'),e=document.getElementById('estadoAudio'),t=document.getElementById('palcoTitulo');function upd(){var v=(t&&/Montando|Demonstrando|conclu/i.test(t.textContent))?t.textContent:((e&&e.textContent)||'');if(f&&v)f.textContent=v.replace(/^[^A-Za-zÀ-ú]+/,'')}try{new MutationObserver(upd).observe(e,{childList:true,characterData:true,subtree:true});new MutationObserver(upd).observe(t,{childList:true,characterData:true,subtree:true})}catch(x){}upd();})();const chat=document.getElementById('chat'),form=document.getElementById('form'),text=document.getElementById('text');function gravarHistorico(t,c){try{if(!t||t==='Pensando...')return;const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');h.push({t:t,c:c,at:Date.now()});localStorage.setItem('jarves-historico',JSON.stringify(h.slice(-100)))}catch(e){}}function add(t,c,guardar){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;if(guardar!==false)gravarHistorico(t,c);return d}(function(){try{const h=JSON.parse(localStorage.getItem('jarves-historico')||'[]');if(h.length){chat.innerHTML='';h.forEach(function(m){add(m.t,m.c==='eu'?'eu':'ia',false)});add('↩️ Voltei, Senhor Chefe — restaurei nossa conversa anterior ('+h.length+' mensagens guardadas neste aparelho). Fala “limpar conversa” pra apagar.','ia',false)}}catch(e){}})();function vozesPtBr(){try{return (speechSynthesis.getVoices()||[]).filter(function(v){return /^pt/i.test(v.lang||'')})}catch(e){return[]}}
 function generoVoz(v){const n=((v.name||'')+' '+(v.voiceURI||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(/(^|[^a-z])(male|masculin[oa]|homem)([^a-z]|$)/.test(n))return 'masculina';if(/(^|[^a-z])(female|feminin[oa]|mulher)([^a-z]|$)/.test(n))return 'feminina';if(/(wavenet|neural2|standard|studio)-[bd]([^a-z]|$)/.test(n))return 'masculina';if(/(wavenet|neural2|standard|studio)-[ac]([^a-z]|$)/.test(n))return 'feminina';if(/antonio|donato|fabio|humberto|julio|nicolau|valerio|felipe|rafael|daniel|ricardo|bruno|carlos|paulo|lucas|thiago|gabriel|miguel|pedro|joao|marcos|andre|fernando|rodrigo|diego|leandro|vinicius|eduardo|gustavo|henrique|alexandre|roberto|sergio|jorge|luiz|francisco|manuel|duarte|cristiano/.test(n))return 'masculina';if(/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|luciana|camila|vitoria|fernanda|maria|julia|beatriz|larissa|amanda|patricia|aline|carla|renata|tatiane|vanessa|priscila|debora|raquel|simone|adriana|cristina|fabiana|mariana|gabriela|natalia|ines|joana|marta|rita|sofia|helena|alice|laura|clara/.test(n))return 'feminina';return ''}
 function pontosVoz(v){const n=((v.name||'')+' '+(v.voiceURI||'')).toLowerCase();let p=0;const lang=(v.lang||'').toLowerCase().replace('_','-');if(lang==='pt-br')p+=50;else if(lang.indexOf('pt')===0)p+=25;const g=generoVoz(v);if(g==='masculina')p+=600;else if(g==='feminina')p-=600;if(/natural|neural/.test(n))p+=60;if(/google/.test(n))p+=40;if(/microsoft/.test(n))p+=35;if(/premium|enhanced|wavenet|studio/.test(n))p+=30;if(v.localService===false)p+=10;if(/espeak|robot|compact|eloquence/.test(n))p-=80;return p}
 function vozesOrdenadas(){return vozesPtBr().slice().sort(function(a,b){return pontosVoz(b)-pontosVoz(a)})}
@@ -865,6 +865,17 @@ function iniciarToqueHolo(){
   const agora=Date.now();
   if(agora-ultimoToque<320){ultimoToque=0;holoAlternarDesmontar();return}
   ultimoToque=agora;
+  // toque numa peca do modelo 3D: ponto projetado mais perto do dedo
+  if(holoToqueInfo&&holoToqueInfo.ancorasPx){
+   let melhor=-1,melhorD=76;
+   for(let i=0;i<holoToqueInfo.total;i++){
+    const a=holoToqueInfo.ancorasPx[i];if(!a)continue;
+    const d=Math.hypot(e.clientX-a[0],e.clientY-a[1]);
+    if(d<melhorD){melhorD=d;melhor=i}
+   }
+   if(melhor>=0)holoToque.soltas[melhor]=!holoToque.soltas[melhor];
+   return;
+  }
   // toque numa peca: ancora mais perto (mesma conta do desenho explodido)
   if(holoMontagem&&holoToqueInfo&&holoToqueInfo.ancoras){
    const W=window.innerWidth,H=window.innerHeight,centro=[0.50,0.42];let melhor=-1,melhorD=64;
@@ -946,7 +957,7 @@ function mostrarFichaHolo(chave){
  // v153: sem ficha narrando a tela — holograma atras, silencio.
  const el=document.getElementById('fichaVeiculo');if(el){el.style.display='none';el.innerHTML=''}
 }
-function esconderFotoHolo(){const img=document.getElementById('holoFoto');if(img){img.classList.remove('on');img.style.opacity='0'}const vol=document.getElementById('holoVolume');if(vol)vol.style.opacity='0';holoFotoAtual='';}
+function esconderFotoHolo(){const img=document.getElementById('holoFoto');if(img){img.classList.remove('on');img.style.opacity='0'}const vol=document.getElementById('holoVolume');if(vol)vol.style.opacity='0';holoFotoAtual='';esconderMoto3D();}
 
 // v122: montagem em vista explodida (pedido dele com a foto de referencia):
 // pecas separadas flutuando ao redor do holograma fotorealista, cada uma com
@@ -1014,6 +1025,20 @@ function desenharPecasExplodidas(ctx,chave,pecas,p,t){
 }
 
 function desenharFotoHolo(ctx,cx,cy,esc,t,p){
+ // v158: objeto 3D real tocavel primeiro (volume frente/lado/tras);
+ // a foto empilhada so entra se o WebGL nao existir no aparelho.
+ const chaveModelo=chaveModelo3D(holoMontagem?holoMontagem.nome:(holoFotoCena||'robo'));
+ if(desenharObjeto3D(ctx,chaveModelo,p,t)){
+  const imgF=document.getElementById('holoFoto');if(imgF){imgF.classList.remove('on');imgF.style.opacity='0'}
+  const volF=document.getElementById('holoVolume');if(volF)volF.style.opacity='0';
+  if(p<1){const W2=window.innerWidth,H2=window.innerHeight,yScan2=H2*(1-p*p*(3-2*p));
+   const grad2=ctx.createLinearGradient(0,yScan2,0,H2);
+   grad2.addColorStop(0,'rgba(56,189,248,0.22)');grad2.addColorStop(1,'rgba(56,189,248,0)');
+   ctx.fillStyle=grad2;ctx.fillRect(0,yScan2,W2,H2-yScan2);
+   ctx.fillStyle='rgba(165,243,252,0.9)';ctx.shadowColor='#22d3ee';ctx.shadowBlur=16;
+   ctx.fillRect(0,yScan2-1,W2,2);ctx.shadowBlur=0;}
+  return true;
+ }
  const chave=holoMontagem?chaveFotoHolo(holoMontagem.nome):holoFotoCena;
  if(!chave||holoFotoErro[chave])return false;
  const img=document.getElementById('holoFoto');if(!img)return false;
@@ -1791,6 +1816,742 @@ function esconderMoto3D(){
 }
 
 
+// ===== v158: objeto 3D REAL tocavel (WebGL procedural, sem foto/papel) =====
+// Ordem do Senhor Chefe (28/12/2026 noite): a foto empilhada ainda parecia
+// papel ao girar. Agora cada objeto e um modelo 3D procedural com volume de
+// verdade — frente, lado e tras em qualquer angulo 360 — montado peca por
+// peca, desmontavel no toque (botao, toque duplo e toque na peca), com o
+// fundo do laboratorio parado. Leve: sem biblioteca, poucos milhares de
+// triangulos por objeto, buffers em cache por objeto. Se o WebGL falhar,
+// cai na foto antiga (fallback), nunca em tela vazia.
+function chaveModelo3D(nome){
+ const n=normCena(nome||'');
+ if(veiculoDoPedido(n)||/\b(moto|motocicleta|motinha|motoca)\b/.test(n))return 'moto';
+ if(/\b(relogio|smartwatch|que horas)\b/.test(n))return 'relogio';
+ if(/\b(alarme|despertador)\b/.test(n))return 'alarme';
+ if(/\b(bicicleta|bike|magrela)\b/.test(n))return 'bicicleta';
+ if(/\b(carro|automovel|veiculo)\b/.test(n))return 'carro';
+ if(/\b(cidade|maquete|predios|bairro)\b/.test(n))return 'cidade';
+ if(/\b(mapa|rota|gps)\b/.test(n))return 'mapa';
+ if(/\b(casa|predio|apartamento|sofa|cama|cadeira|mesa|ventilador|ar-condicionado|ar condicionado)\b/.test(n)){
+  if(/\b(sofa)\b/.test(n))return 'sofa';
+  if(/\b(cama)\b/.test(n))return 'cama';
+  if(/\b(cadeira|poltrona)\b/.test(n))return 'cadeira';
+  if(/\b(mesa|escrivaninha)\b/.test(n))return 'mesa';
+  if(/\b(ventilador)\b/.test(n))return 'ventilador';
+  if(/\b(ar-condicionado|ar condicionado)\b/.test(n))return 'arcondicionado';
+  return 'casa';
+ }
+ if(/\b(celular|smartphone|telefone)\b/.test(n))return 'celular';
+ if(/\b(computador|notebook|pc)\b/.test(n))return 'computador';
+ if(/\b(geladeira|freezer)\b/.test(n))return 'geladeira';
+ if(/\b(tv|televisao|televisor)\b/.test(n))return 'tv';
+ if(/\b(fogao|cooktop)\b/.test(n))return 'fogao';
+ if(/\b(maquina de lavar|lavadora|maquina de roupas)\b/.test(n))return 'maquinalavar';
+ if(/\b(aviao|aeronave|drone)\b/.test(n))return 'aviao';
+ if(/\b(foguete|nave|espaconave)\b/.test(n))return 'foguete';
+ if(/\b(barco|navio|lancha)\b/.test(n))return 'barco';
+ if(/\b(camera de seguranca|cameras?|webcam|foto)\b/.test(n))return 'camera';
+ if(/\b(roteador|modem|wi-?fi)\b/.test(n))return 'roteador';
+ if(/\b(tomada|interruptor|plug)\b/.test(n))return 'tomada';
+ if(/\b(lojas?|vitrine|produto|shopee|mercado livre|magalu|kiwify|meliuz|vendas?|oferta|cupom)\b/.test(n))return 'loja';
+ if(/\b(capacete)\b/.test(n))return 'capacete';
+ if(/\b(robo|armadura|jarves|status|memoria|voz|generico)\b/.test(n))return 'robo';
+ return 'generico';
+}
+// Construtor de geometria compartilhado (mesmas primitivas da moto v108).
+function criarConstrutor3D(nPartes){
+ const partes=[];for(let i=0;i<nPartes;i++)partes.push({pos:[],nor:[],cor:[],idx:[],linhas:[]});
+ function sub(a,b){return [a[0]-b[0],a[1]-b[1],a[2]-b[2]]}
+ function soma(a,b){return [a[0]+b[0],a[1]+b[1],a[2]+b[2]]}
+ function esc(a,s){return [a[0]*s,a[1]*s,a[2]*s]}
+ function cruz(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+ function norm(a){const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]}
+ function base(dir){const d=norm(dir);const ref=Math.abs(d[1])>0.9?[1,0,0]:[0,1,0];const u=norm(cruz(ref,d));const v=cruz(d,u);return [u,v,d]}
+ function vert(P,p,n,c){P.pos.push(p[0],p[1],p[2]);P.nor.push(n[0],n[1],n[2]);P.cor.push(c);return P.pos.length/3-1}
+ function quad(P,a,b,c,d,na,nb,nc,nd,cor){const i0=vert(P,a,na,cor),i1=vert(P,b,nb,cor),i2=vert(P,c,nc,cor),i3=vert(P,d,nd,cor);P.idx.push(i0,i1,i2,i0,i2,i3)}
+ function linha(P,a,b){P.linhas.push(a[0],a[1],a[2],b[0],b[1],b[2])}
+ function tubo(pi,a,b,r,cor,seg){
+  const P=partes[pi];seg=seg||10;const bs=base(sub(b,a)),u=bs[0],v=bs[1];
+  let ant=null,antN=null;
+  for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const n=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+   const pa=soma(a,esc(n,r)),pb=soma(b,esc(n,r));
+   if(ant){quad(P,ant[0],pa,pb,ant[1],antN,n,n,antN,cor);if(i%2===0)linha(P,pa,pb);}
+   ant=[pa,pb];antN=n;}
+  linha(P,a,b);
+ }
+ function tuboCurvo(pi,pts,r,cor,seg,fechar){
+  const P=partes[pi];seg=seg||8;
+  function catmull(p0,p1,p2,p3,t){const t2=t*t,t3=t2*t;return [0,1,2].map(function(k){return 0.5*((2*p1[k])+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3)})}
+  const caminho=[];const n=pts.length;const total=fechar?n:n-1;
+  for(let s=0;s<total;s++){
+   const p1=pts[s%n],p2=pts[(s+1)%n];
+   const p0=fechar?pts[(s-1+n)%n]:pts[Math.max(0,s-1)];
+   const p3=fechar?pts[(s+2)%n]:pts[Math.min(n-1,s+2)];
+   for(let i=0;i<7;i++)caminho.push(catmull(p0,p1,p2,p3,i/7));
+  }
+  if(!fechar)caminho.push(pts[n-1]);
+  const m=caminho.length;let ant=null,antN=null;
+  for(let i=0;i<(fechar?m+1:m);i++){
+   const c=caminho[i%m];
+   const prox=caminho[(i+1)%m],antes=caminho[(i-1+m)%m];
+   const dir=fechar||i<m-1?sub(prox,c):sub(c,antes);
+   const bs=base(dir),u=bs[0],v=bs[1];
+   const anel=[],normais=[];
+   for(let j=0;j<=seg;j++){const t=j/seg*Math.PI*2;const nn=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));anel.push(soma(c,esc(nn,r)));normais.push(nn)}
+   if(ant){for(let j=0;j<seg;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%3===0)for(let j=0;j<seg;j+=2)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;
+  }
+ }
+ // toro com eixo livre: eixo 'z' = anel de frente (relogio), 'x'/'y' giram o anel
+ function toro(pi,c,R,r,cor,eixo,segA,segB){
+  const P=partes[pi];segA=segA||36;segB=segB||12;let ant=null,antN=null;
+  function gira(p){if(eixo==='x')return [p[2],p[1],p[0]];if(eixo==='y')return [p[0],p[2],p[1]];return p}
+  for(let i=0;i<=segA;i++){const a=i/segA*Math.PI*2;const centro=[Math.cos(a)*R,Math.sin(a)*R,0];
+   const anel=[],normais=[];
+   for(let j=0;j<=segB;j++){const b=j/segB*Math.PI*2;
+    const n=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];
+    anel.push(soma(c,gira(soma(centro,esc(n,r)))));normais.push(gira(n));}
+   if(ant){for(let j=0;j<segB;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%3===0)for(let j=0;j<segB;j+=2)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;}
+ }
+ function esfera(pi,c,rx,ry,rz,cor,segA,segB){
+  const P=partes[pi];segA=segA||20;segB=segB||14;let ant=null,antN=null;
+  for(let i=0;i<=segA;i++){const a=i/segA*Math.PI;const anel=[],normais=[];
+   for(let j=0;j<=segB;j++){const b=j/segB*Math.PI*2;
+    const p=[c[0]+Math.sin(a)*Math.cos(b)*rx,c[1]+Math.cos(a)*ry,c[2]+Math.sin(a)*Math.sin(b)*rz];
+    const n=norm([Math.sin(a)*Math.cos(b)/rx,Math.cos(a)/ry,Math.sin(a)*Math.sin(b)/rz]);
+    anel.push(p);normais.push(n);}
+   if(ant){for(let j=0;j<segB;j++)quad(P,ant[j],anel[j],anel[j+1],ant[j+1],antN[j],normais[j],normais[j+1],antN[j+1],cor);
+    if(i%2===0)for(let j=0;j<segB;j+=3)linha(P,anel[j],anel[j+1]);}
+   ant=anel;antN=normais;}
+ }
+ function caixa(pi,c,ex,ey,ez,cor){
+  const P=partes[pi];const cantos=[];
+  for(let i=0;i<8;i++){const sx=i&1?1:-1,sy=i&2?1:-1,sz=i&4?1:-1;
+   cantos.push(soma(c,soma(esc(ex,sx),soma(esc(ey,sy),esc(ez,sz)))));}
+  const faces=[[0,1,3,2,[0,0,-1]],[5,4,6,7,[0,0,1]],[4,0,2,6,[-1,0,0]],[1,5,7,3,[1,0,0]],[2,3,7,6,[0,1,0]],[4,5,1,0,[0,-1,0]]];
+  const eixos=[ex,ey,ez];
+  faces.forEach(function(f){
+   let n=[0,0,0];for(let k=0;k<3;k++)n=soma(n,esc(norm(eixos[k]),f[4][k]));n=norm(n);
+   quad(P,cantos[f[0]],cantos[f[1]],cantos[f[2]],cantos[f[3]],n,n,n,n,cor);
+   linha(P,cantos[f[0]],cantos[f[1]]);linha(P,cantos[f[1]],cantos[f[2]]);linha(P,cantos[f[2]],cantos[f[3]]);linha(P,cantos[f[3]],cantos[f[0]]);
+  });
+ }
+ function caixaSimples(pi,c,sx,sy,sz,cor,giroZ){
+  const g=giroZ||0,co=Math.cos(g),si=Math.sin(g);
+  caixa(pi,c,[co*sx/2,si*sx/2,0],[-si*sy/2,co*sy/2,0],[0,0,sz/2],cor);
+ }
+ // caixa girada em qualquer eixo (asa, telhado, encosto...)
+ function caixaGirada(pi,c,sx,sy,sz,cor,rx,ry,rz){
+  function rot(v){
+   let x=v[0],y=v[1],z=v[2];
+   let co=Math.cos(rx||0),si=Math.sin(rx||0);let y2=y*co-z*si,z2=y*si+z*co;y=y2;z=z2;
+   co=Math.cos(ry||0);si=Math.sin(ry||0);let x2=x*co+z*si;z2=-x*si+z*co;x=x2;z=z2;
+   co=Math.cos(rz||0);si=Math.sin(rz||0);x2=x*co-y*si;y2=x*si+y*co;x=x2;y=y2;
+   return [x,y,z];
+  }
+  caixa(pi,c,rot([sx/2,0,0]),rot([0,sy/2,0]),rot([0,0,sz/2]),cor);
+ }
+ function cilindro(pi,a,b,r1,r2,cor,seg){
+  const P=partes[pi];seg=seg||18;const bs=base(sub(b,a)),u=bs[0],v=bs[1],d=bs[2];
+  let ant=null,antN=null;
+  for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const n=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+   const pa=soma(a,esc(n,r1)),pb=soma(b,esc(n,r2));
+   if(ant){quad(P,ant[0],pa,pb,ant[1],antN,n,n,antN,cor);if(i%2===0)linha(P,pa,pb);}
+   ant=[pa,pb];antN=n;}
+  [[a,r1,esc(d,-1)],[b,r2,d]].forEach(function(tampa){
+   const centro=tampa[0],r=tampa[1],n=tampa[2];let antP=null;
+   for(let i=0;i<=seg;i++){const t=i/seg*Math.PI*2;const nn=soma(esc(u,Math.cos(t)),esc(v,Math.sin(t)));
+    const p=soma(centro,esc(nn,r));
+    if(antP){const i0=vert(P,centro,n,cor),i1=vert(P,antP,n,cor),i2=vert(P,p,n,cor);P.idx.push(i0,i1,i2);linha(P,centro,p);}
+    antP=p;}
+  });
+ }
+ // arco de sinal (wifi) no plano XY
+ function arco(pi,c,R,a1,a2,r,cor){
+  const pts=[];for(let i=0;i<=10;i++){const a=a1+(a2-a1)*i/10;pts.push([c[0]+Math.cos(a)*R,c[1]+Math.sin(a)*R,c[2]])}
+  tuboCurvo(pi,pts,r,cor,6,false);
+ }
+ return {partes:partes,tubo:tubo,tuboCurvo:tuboCurvo,toro:toro,esfera:esfera,caixa:caixa,caixaSimples:caixaSimples,caixaGirada:caixaGirada,cilindro:cilindro,arco:arco,linha:linha,soma:soma,esc:esc,sub:sub};
+}
+const CY3=0,BR3=1,AM3=2,ES3=3; // ciano, brilhante, ambar, escuro
+function gerarModelo3D(chave){
+ if(chave==='moto')return {partes:gerarMoto3D(),escala:0.48,centroY:1.19,giroBase:-0.30};
+ const G=criarConstrutor3D(8);
+ const T=G.tubo,TC=G.tuboCurvo,TO=G.toro,E=G.esfera,B=G.caixaSimples,BG=G.caixaGirada,C=G.cilindro,AR=G.arco;
+ let n=6,escala=0.95,centroY=1.0,giroBase=-0.32;
+ if(chave==='relogio'||chave==='alarme'){
+  n=6;escala=0.92;
+  const agora=new Date(),hh=agora.getHours()%12,mm=agora.getMinutes(),ss=agora.getSeconds();
+  // 0 caixa + pulseira (volume de verdade: aro, fundo, coroa, pulseira curva)
+  C(0,[0,1.05,-0.17],[0,1.05,0.17],0.92,0.92,CY3,44);
+  TO(0,[0,1.05,0.17],0.92,0.075,BR3,'z',44,12);
+  TO(0,[0,1.05,-0.17],0.88,0.06,CY3,'z',40,10);
+  C(0,[0.92,1.05,0],[1.10,1.05,0],0.13,0.13,BR3,16); // coroa
+  for(let k=0;k<8;k++){const a=k/8*Math.PI*2;T(0,[1.10,1.05+Math.cos(a)*0.13,Math.sin(a)*0.13],[1.16,1.05+Math.cos(a)*0.13,Math.sin(a)*0.13],0.018,BR3,5)}
+  C(0,[0.86,1.52,0],[1.02,1.62,0],0.07,0.07,CY3,12);
+  C(0,[0.86,0.58,0],[1.02,0.48,0],0.07,0.07,CY3,12);
+  [-1,1].forEach(function(s){ // pulseira curvando pra tras (frente/lado/tras)
+   for(let k=0;k<4;k++){const t=k/3;const y=1.05+s*(0.88+t*0.64);const z=-0.04-Math.sin(t*Math.PI*0.62)*0.38;
+    BG(0,[0,y,z],0.98-t*0.12,0.30,0.09,k%2?CY3:BR3,s*t*0.70,0,0);}
+   T(0,[-0.42,1.05+s*0.86,0],[0.42,1.05+s*0.86,0],0.045,BR3,8);
+  });
+  if(chave==='alarme'){
+   E(0,[-0.72,1.98,0],0.30,0.24,0.30,AM3,18,12);E(0,[0.72,1.98,0],0.30,0.24,0.30,AM3,18,12);
+   T(0,[-0.55,1.72,0],[-0.72,1.92,0],0.04,CY3,8);T(0,[0.55,1.72,0],[0.72,1.92,0],0.04,CY3,8);
+   T(0,[0,1.95,0],[0.16,2.14,0],0.03,BR3,6);E(0,[0.18,2.16,0],0.07,0.07,0.07,BR3,10,8);
+   T(0,[-0.55,0.28,0],[-0.78,-0.12,0.18],0.05,CY3,8);T(0,[0.55,0.28,0],[0.78,-0.12,0.18],0.05,CY3,8);
+  }
+  // 1 mostrador
+  E(1,[0,1.05,0.02],0.80,0.80,0.18,ES3,32,20);
+  TO(1,[0,1.05,0.20],0.66,0.022,BR3,'z',40,8);
+  TO(1,[0,1.05,0.20],0.34,0.016,CY3,'z',32,8);
+  // 2 numeros/tracos das horas
+  for(let k=0;k<12;k++){const a=k/12*Math.PI*2;const grande=k%3===0;
+   BG(2,[Math.sin(a)*0.70,1.05+Math.cos(a)*0.70,0.22],grande?0.10:0.05,grande?0.17:0.10,0.035,grande?AM3:BR3,0,0,-a);}
+  for(let k=0;k<60;k+=5){const a=k/60*Math.PI*2;T(2,[Math.sin(a)*0.76,1.05+Math.cos(a)*0.76,0.21],[Math.sin(a)*0.80,1.05+Math.cos(a)*0.80,0.21],0.012,CY3,4)}
+  // 3 ponteiros na hora de verdade
+  function ponteiro(ang,comp,larg,cor,z){
+   BG(3,[Math.sin(ang)*comp/2,1.05+Math.cos(ang)*comp/2,z],larg,comp,0.035,cor,0,0,-ang);
+   BG(3,[-Math.sin(ang)*0.14,1.05-Math.cos(ang)*0.14,z],larg*0.8,0.28,0.03,cor,0,0,-ang);
+  }
+  ponteiro((hh+mm/60)/12*Math.PI*2,0.46,0.11,BR3,0.24);
+  ponteiro((mm+ss/60)/60*Math.PI*2,0.68,0.075,BR3,0.26);
+  ponteiro(ss/60*Math.PI*2,0.74,0.03,AM3,0.28);
+  C(3,[0,1.05,0.22],[0,1.05,0.32],0.075,0.075,AM3,16);
+  // 4 vidro fino na frente (nao tampa os ponteiros)
+  TO(4,[0,1.05,0.35],0.78,0.028,BR3,'z',44,8);
+  TC(4,[[-0.52,1.58,0.37],[-0.20,1.78,0.40],[0.28,1.72,0.38]],0.022,BR3,6,false);
+  // 5 acabamento: fundo gravado, parafusos, fecho
+  TO(5,[0,1.05,-0.24],0.55,0.03,BR3,'z',36,8);
+  TO(5,[0,1.05,-0.24],0.30,0.025,CY3,'z',28,8);
+  for(let k=0;k<6;k++){const a=k/6*Math.PI*2;C(5,[Math.sin(a)*0.74,1.05+Math.cos(a)*0.74,-0.20],[Math.sin(a)*0.74,1.05+Math.cos(a)*0.74,-0.27],0.045,0.045,BR3,10)}
+  B(5,[0,-0.52,-0.52],0.62,0.16,0.10,BR3,0);
+ }else if(chave==='bicicleta'){
+  n=7;escala=0.82;centroY=0.95;
+  function rodaB(c){TO(0,c,0.62,0.055,CY3,'z',40,10);TO(0,c,0.55,0.025,BR3,'z',36,8);
+   C(0,[c[0],c[1],-0.09],[c[0],c[1],0.09],0.06,0.06,BR3,12);
+   for(let k=0;k<14;k++){const a=k/14*Math.PI*2;T(0,[c[0],c[1],k%2?0.05:-0.05],[c[0]+Math.cos(a)*0.55,c[1]+Math.sin(a)*0.55,0],0.011,BR3,5)}}
+  rodaB([-1.05,0.68,0]);rodaB([1.05,0.68,0]);
+  T(1,[-1.05,0.68,0],[-0.28,1.62,0],0.045,CY3,10);T(1,[-0.28,1.62,0],[0.72,1.52,0],0.045,CY3,10);
+  T(1,[0.72,1.52,0],[-0.05,0.66,0],0.05,CY3,10);T(1,[-0.28,1.62,0],[-0.05,0.66,0],0.045,CY3,10);
+  T(1,[-1.05,0.68,0],[-0.05,0.66,0],0.04,CY3,10);
+  [0.09,-0.09].forEach(function(z){T(2,[0.72,1.52,z],[1.05,0.68,z],0.035,CY3,8)});
+  T(2,[0.72,1.52,0],[0.62,1.86,0],0.04,BR3,8);
+  TC(2,[[0.48,1.88,-0.52],[0.60,1.94,-0.26],[0.62,1.90,0],[0.60,1.94,0.26],[0.48,1.88,0.52]],0.035,BR3,8,false);
+  T(2,[0.48,1.88,-0.52],[0.40,1.86,-0.68],0.05,ES3,8);T(2,[0.48,1.88,0.52],[0.40,1.86,0.68],0.05,ES3,8);
+  T(3,[-0.28,1.62,0],[-0.34,1.84,0],0.04,BR3,8);
+  E(3,[-0.38,1.90,0],0.34,0.09,0.20,CY3,18,12);
+  C(4,[-0.05,0.66,-0.16],[-0.05,0.66,0.16],0.17,0.17,BR3,24);
+  T(4,[-0.05,0.66,0.18],[0.22,0.42,0.30],0.035,BR3,8);B(4,[0.28,0.40,0.38],0.30,0.05,0.16,CY3,0);
+  T(4,[-0.05,0.66,-0.18],[-0.32,0.90,-0.30],0.035,BR3,8);B(4,[-0.38,0.92,-0.38],0.30,0.05,0.16,CY3,0);
+  TC(5,[[-0.05,0.83,0.10],[-0.55,0.88,0.10],[-1.05,0.80,0.10],[-1.17,0.68,0.10],[-1.05,0.56,0.10],[-0.55,0.50,0.10],[-0.05,0.49,0.10],[0.08,0.66,0.10]],0.025,BR3,6,true);
+  C(5,[-1.05,0.68,0.08],[-1.05,0.68,0.13],0.13,0.13,BR3,20);
+  B(6,[0.92,1.30,0],0.42,0.34,0.52,CY3,0); // cesto
+  for(let k=0;k<4;k++)T(6,[0.74+k*0.12,1.13,0.27],[0.74+k*0.12,1.47,0.27],0.014,BR3,5);
+  E(6,[0.86,1.62,0],0.09,0.09,0.09,AM3,12,10);
+  T(6,[-0.30,0.66,0.12],[-0.62,0.06,0.34],0.03,CY3,8);
+ }else if(chave==='carro'){
+  n=8;escala=0.80;centroY=0.85;
+  [[-1.05,0.62],[1.05,0.62]].forEach(function(xz){[0.58,-0.58].forEach(function(z){
+   TO(0,[xz[0],0.48,z],0.36,0.13,CY3,'z',32,12);C(0,[xz[0],0.48,z-0.08],[xz[0],0.48,z+0.08],0.20,0.20,BR3,20);
+   for(let k=0;k<5;k++){const a=k/5*Math.PI*2;T(0,[xz[0],0.48,z+(z>0?0.09:-0.09)],[xz[0]+Math.cos(a)*0.18,0.48+Math.sin(a)*0.18,z+(z>0?0.09:-0.09)],0.028,BR3,6)}})});
+  B(1,[0,0.62,0],2.90,0.22,1.18,CY3,0);
+  B(2,[1.18,0.92,0],0.62,0.42,0.86,CY3,0);B(2,[1.52,0.88,0],0.08,0.36,0.80,ES3,0);
+  for(let k=0;k<5;k++)T(2,[1.57,0.72+k*0.08,-0.34],[1.57,0.72+k*0.08,0.34],0.016,BR3,5);
+  B(3,[0,0.98,0],3.05,0.52,1.28,CY3,0);
+  BG(3,[1.28,1.16,0],0.72,0.30,1.22,CY3,0,0,-0.16);
+  BG(3,[-1.30,1.14,0],0.66,0.34,1.22,CY3,0,0,0.14);
+  [0.65,-0.65].forEach(function(z){
+   B(4,[-0.15,1.02,z],1.05,0.62,0.05,BR3,0);B(4,[0.72,1.02,z],0.62,0.62,0.05,BR3,0);
+   T(4,[0.18,1.16,z+(z>0?0.05:-0.05)],[0.44,1.16,z+(z>0?0.05:-0.05)],0.025,AM3,6);
+   T(4,[-0.48,1.16,z+(z>0?0.05:-0.05)],[-0.22,1.16,z+(z>0?0.05:-0.05)],0.025,AM3,6);
+  });
+  [0.42,-0.42].forEach(function(z){
+   C(5,[1.50,1.02,z],[1.62,1.02,z],0.13,0.15,AM3,18);
+   C(5,[-1.50,1.04,z],[-1.62,1.04,z],0.11,0.13,AM3,16);
+  });
+  B(6,[-0.12,1.52,0],1.55,0.52,1.10,BR3,0);
+  BG(6,[0.72,1.48,0],0.62,0.50,1.06,BR3,0,0,-0.52);
+  BG(6,[-0.92,1.50,0],0.55,0.48,1.06,BR3,0,0,0.48);
+  B(6,[-0.12,1.82,0],1.30,0.10,1.16,CY3,0);
+  [0.56,-0.56].forEach(function(z){T(6,[-0.12,1.28,z],[-0.12,1.80,z],0.035,CY3,8);T(6,[0.42,1.28,z],[0.30,1.80,z],0.03,CY3,8)});
+  [0.72,-0.72].forEach(function(z){E(7,[0.62,1.42,z],0.10,0.09,0.06,BR3,12,10);T(7,[0.58,1.36,z*0.88],[0.62,1.42,z],0.025,CY3,6)});
+  B(7,[1.58,0.66,0],0.16,0.20,1.30,BR3,0);B(7,[-1.58,0.68,0],0.16,0.20,1.30,BR3,0);
+  C(7,[-1.45,0.52,0.38],[-1.72,0.52,0.38],0.055,0.055,BR3,12);
+ }else if(chave==='casa'){
+  n=7;escala=0.86;centroY=1.0;
+  B(0,[0,0.12,0],2.50,0.24,2.10,CY3,0);
+  B(1,[0,0.95,0],2.05,1.45,1.65,CY3,0);
+  BG(2,[-0.58,1.92,0],1.55,0.12,2.05,BR3,0,0,0.62);
+  BG(2,[0.58,1.92,0],1.55,0.12,2.05,BR3,0,0,-0.62);
+  T(2,[0,2.28,-1.02],[0,2.28,1.02],0.07,AM3,10);
+  B(3,[0.42,0.78,0.86],0.52,1.10,0.08,BR3,0);
+  E(3,[0.60,0.80,0.94],0.05,0.05,0.05,AM3,10,8);
+  B(3,[0.42,0.30,1.02],0.78,0.12,0.42,CY3,0);
+  [[-0.58,1.18,0.84],[0.78,1.30,0.84],[-1.04,1.10,0],[1.04,1.10,0]].forEach(function(p,i){
+   const lado=i>1;
+   B(4,p,lado?0.06:0.52,0.56,lado?0.56:0.06,BR3,0);
+   T(4,lado?[p[0],p[1]-0.28,p[2]]:[p[0],p[1]-0.28,p[2]+0.04],lado?[p[0],p[1]+0.28,p[2]]:[p[0],p[1]+0.28,p[2]+0.04],0.022,CY3,6);
+   T(4,lado?[p[0],p[1],p[2]-0.28]:[p[0]-0.26,p[1],p[2]+0.04],lado?[p[0],p[1],p[2]+0.28]:[p[0]+0.26,p[1],p[2]+0.04],0.022,CY3,6);
+  });
+  C(5,[1.42,1.72,-0.55],[1.42,2.10,-0.55],0.30,0.30,CY3,20);
+  T(5,[1.30,1.72,-0.55],[1.30,0.15,-0.55],0.035,CY3,8);T(5,[1.54,1.72,-0.55],[1.54,0.15,-0.55],0.035,CY3,8);
+  TC(5,[[-1.55,2.05,0.65],[-0.9,1.82,0.75],[-0.2,1.95,0.85],[0.5,1.80,0.85]],0.022,AM3,6,false);
+  T(5,[-1.55,0.15,0.65],[-1.55,2.10,0.65],0.05,CY3,8);
+  B(6,[-0.78,2.02,-0.45],0.30,0.62,0.30,CY3,0);
+  T(6,[-1.45,0.15,0.95],[-1.45,0.95,0.95],0.07,CY3,10);E(6,[-1.45,1.28,0.95],0.42,0.46,0.42,BR3,16,12);
+  for(let k=0;k<6;k++)B(6,[-1.15+k*0.42,0.42,1.08],0.09,0.55,0.06,BR3,0);
+ }else if(chave==='robo'){
+  n=7;escala=0.90;centroY=1.05;
+  C(0,[0,0.14,0],[0,0.30,0],0.62,0.50,CY3,28);TO(0,[0,0.32,0],0.52,0.035,AM3,'y',32,8);
+  [0.26,-0.26].forEach(function(z){
+   T(1,[0,0.95,z],[0.06,0.55,z],0.11,CY3,12);T(1,[0.06,0.55,z],[0,0.30,z],0.09,CY3,12);
+   E(1,[0.06,0.55,z],0.14,0.14,0.14,BR3,14,10);B(1,[0.10,0.30,z],0.52,0.12,0.24,BR3,0);
+  });
+  E(2,[0,1.28,0],0.52,0.46,0.40,CY3,22,16);
+  B(2,[0,0.98,0],0.62,0.24,0.48,CY3,0);
+  [0.58,-0.58].forEach(function(z){
+   E(3,[0,1.52,z],0.17,0.17,0.17,BR3,14,10);
+   T(3,[0,1.52,z],[0.10,1.10,z*1.18],0.095,CY3,12);
+   T(3,[0.10,1.10,z*1.18],[0.28,0.78,z*1.10],0.08,CY3,12);
+   E(3,[0.32,0.72,z*1.08],0.13,0.13,0.13,BR3,14,10);
+   for(let k=-1;k<=1;k++)T(3,[0.36,0.66,z*1.08+k*0.07],[0.48,0.52,z*1.08+k*0.09],0.028,BR3,6);
+  });
+  E(4,[0,2.02,0],0.44,0.42,0.42,CY3,24,18);
+  B(4,[0.34,2.02,0],0.22,0.34,0.58,ES3,0);
+  [0.16,-0.16].forEach(function(z){E(4,[0.46,2.10,z],0.055,0.075,0.075,AM3,12,10);
+   C(4,[0,2.02,z>0?0.40:-0.48],[0,2.02,z>0?0.50:-0.40],0.13,0.13,BR3,16)});
+  T(4,[0,2.42,0],[0,2.72,0],0.03,BR3,8);E(4,[0,2.78,0],0.075,0.075,0.075,AM3,12,10);
+  E(5,[0.42,1.34,0],0.16,0.20,0.20,AM3,18,14);
+  TO(5,[0.44,1.34,0],0.27,0.03,BR3,'x',28,8);
+  TO(6,[0,1.28,0],0.62,0.025,BR3,'y',36,8);
+  for(let k=0;k<6;k++){const a=k/6*Math.PI*2;E(6,[Math.cos(a)*0.62,1.28,Math.sin(a)*0.62],0.045,0.045,0.045,AM3,10,8)}
+ }else if(chave==='capacete'){
+  n=6;escala=0.95;centroY=1.05;
+  E(0,[0,1.18,0],0.92,0.88,0.92,CY3,28,20);
+  B(0,[0,0.52,0],1.55,0.42,1.55,ES3,0);
+  E(1,[0.52,1.28,0],0.62,0.42,0.78,BR3,22,16);
+  TO(2,[0,0.72,0],0.80,0.10,CY3,'y',36,10);
+  B(3,[0.72,0.88,0],0.55,0.42,1.05,CY3,0);
+  for(let k=0;k<4;k++)T(3,[0.98,0.76+k*0.09,-0.32],[0.98,0.76+k*0.09,0.32],0.02,ES3,6);
+  TC(4,[[0.35,0.70,0.72],[0.15,0.28,0.55],[-0.25,0.22,0.30]],0.04,BR3,6,false);
+  TC(4,[[0.35,0.70,-0.72],[0.15,0.28,-0.55],[-0.25,0.22,-0.30]],0.04,BR3,6,false);
+  B(4,[-0.28,0.22,0],0.20,0.12,0.34,AM3,0);
+  TO(5,[0,1.30,0],0.90,0.045,AM3,'y',40,8);
+  BG(5,[0,1.95,0],1.15,0.14,0.30,BR3,0,0,0);
+ }else if(chave==='celular'||chave==='computador'){
+  n=chave==='celular'?7:6;escala=0.92;centroY=1.05;giroBase=-0.38;
+  if(chave==='celular'){
+   B(0,[0,1.05,0],1.05,2.05,0.16,CY3,0);
+   B(1,[0,1.08,0.10],0.92,1.82,0.04,BR3,0);
+   B(1,[0,1.55,0.13],0.70,0.55,0.02,CY3,0);E(1,[0.18,1.62,0.15],0.16,0.16,0.03,AM3,16,12);
+   for(let k=0;k<3;k++)for(let j=0;j<3;j++)B(1,[-0.28+j*0.28,0.78-k*0.30,0.13],0.18,0.18,0.02,k===1&&j===1?AM3:CY3,0);
+   C(2,[-0.30,1.78,-0.10],[-0.30,1.78,-0.20],0.14,0.14,BR3,20);
+   C(2,[0.02,1.78,-0.10],[0.02,1.78,-0.20],0.11,0.11,CY3,18);
+   E(2,[-0.30,1.78,-0.21],0.06,0.06,0.03,AM3,12,10);
+   B(3,[0.56,1.45,0],0.06,0.42,0.10,BR3,0);B(3,[0.56,0.95,0],0.06,0.24,0.10,BR3,0);
+   for(let k=0;k<5;k++)T(4,[-0.28+k*0.14,0.06,0.09],[-0.28+k*0.14,0.06,-0.09],0.018,ES3,6);
+   B(5,[0,0.95,-0.13],0.78,1.35,0.05,AM3,0);
+   B(6,[0,0.10,0],0.34,0.07,0.10,ES3,0);T(6,[-0.40,2.10,0],[0.40,2.10,0],0.025,BR3,6);
+  }else{
+   B(0,[0,0.42,0.25],2.05,0.14,1.35,CY3,0);
+   for(let k=0;k<4;k++)for(let j=0;j<9;j++)B(0,[-0.82+j*0.20,0.51,0.05+k*0.24],0.15,0.035,0.17,k===3&&j===4?AM3:BR3,0);
+   BG(1,[0,1.28,-0.42],2.05,1.45,0.12,CY3,-0.16,0,0);
+   BG(2,[0,1.30,-0.34],1.85,1.25,0.04,BR3,-0.16,0,0);
+   E(2,[-0.45,1.48,-0.26],0.28,0.28,0.04,AM3,18,12);
+   for(let k=0;k<4;k++)B(2,[0.35,1.68-k*0.26,-0.27],0.85,0.13,0.03,CY3,0);
+   E(3,[1.32,0.48,0.45],0.20,0.11,0.30,CY3,16,12);
+   T(3,[1.32,0.58,0.25],[1.32,0.58,0.55],0.018,AM3,6);
+   C(4,[0,1.98,-0.50],[0,1.98,-0.40],0.045,0.045,AM3,12);
+   B(5,[0,0.52,-0.35],2.05,0.10,0.22,BR3,0);
+  }
+ }else if(chave==='geladeira'||chave==='fogao'||chave==='maquinalavar'){
+  n=7;escala=0.88;centroY=1.05;
+  if(chave==='geladeira'){
+   B(0,[0,1.08,0],1.25,2.15,1.05,CY3,0);
+   B(1,[0,1.72,0.56],1.12,0.78,0.08,BR3,0);
+   B(2,[0,0.78,0.56],1.12,1.02,0.08,BR3,0);
+   T(3,[0.48,1.98,0.66],[0.48,1.48,0.66],0.035,AM3,8);
+   T(3,[0.48,1.18,0.66],[0.48,0.55,0.66],0.035,AM3,8);
+   for(let k=0;k<3;k++){B(4,[0,0.55+k*0.42,0.30],0.95,0.05,0.55,CY3,0);
+    E(4,[-0.28+k*0.26,0.72+k*0.42,0.34],0.11,0.14,0.11,k===1?AM3:BR3,12,10)}
+   B(5,[0,0.28,-0.58],0.85,0.42,0.18,CY3,0);
+   for(let k=0;k<5;k++)T(5,[-0.36+k*0.18,0.12,-0.68],[-0.36+k*0.18,0.44,-0.68],0.016,BR3,5);
+   B(6,[-0.28,1.86,0.62],0.34,0.20,0.03,AM3,0);
+   [0.48,-0.48].forEach(function(x){C(6,[x,0.02,0.38],[x,-0.10,0.38],0.07,0.07,ES3,12)});
+  }else if(chave==='fogao'){
+   B(0,[0,0.82,0],1.45,1.45,1.10,CY3,0);
+   [[-0.38,0.28],[0.38,0.28],[-0.38,-0.28],[0.38,-0.28]].forEach(function(p,i){
+    C(1,[p[0],1.56,p[1]],[p[0],1.66,p[1]],i%2?0.20:0.25,i%2?0.20:0.25,ES3,24);
+    T(2,[p[0]-0.30,1.72,p[1]],[p[0]+0.30,1.72,p[1]],0.028,CY3,8);
+    T(2,[p[0],1.72,p[1]-0.30],[p[0],1.72,p[1]+0.30],0.028,CY3,8);
+    C(5,[p[0],1.66,p[1]],[p[0],1.92,p[1]],0.13,0.015,AM3,16);
+   });
+   B(3,[0,0.78,0.58],1.22,0.92,0.08,BR3,0);B(3,[0,0.82,0.64],0.92,0.58,0.04,ES3,0);
+   T(3,[-0.55,1.34,0.68],[0.55,1.34,0.68],0.04,AM3,10);
+   for(let k=0;k<5;k++)C(4,[-0.52+k*0.26,1.42,0.56],[-0.52+k*0.26,1.42,0.68],0.065,0.065,k===2?AM3:BR3,14);
+   B(6,[0,1.78,-0.52],1.45,0.48,0.08,CY3,0);
+   [0.58,-0.58].forEach(function(x){[0.42,-0.42].forEach(function(z){C(6,[x,0.12,z],[x,-0.06,z],0.06,0.06,ES3,10)})});
+  }else{
+   B(0,[0,0.95,0],1.35,1.85,1.10,CY3,0);
+   B(1,[0,1.94,0],1.25,0.12,1.00,BR3,0);
+   C(2,[0,0.92,0.48],[0,0.92,0.62],0.52,0.52,BR3,36);
+   C(2,[0,0.92,0.40],[0,0.92,0.56],0.42,0.42,ES3,32);
+   TO(2,[0,0.92,0.63],0.52,0.045,CY3,'z',36,10);
+   for(let k=0;k<12;k++){const a=k/12*Math.PI*2;E(2,[Math.cos(a)*0.34,0.92+Math.sin(a)*0.34,0.58],0.035,0.035,0.03,BR3,8,6)}
+   B(3,[0,1.70,0.57],1.20,0.34,0.07,BR3,0);
+   C(4,[-0.42,1.70,0.60],[-0.42,1.70,0.72],0.11,0.11,AM3,18);
+   B(4,[0.28,1.72,0.62],0.52,0.18,0.03,CY3,0);
+   E(5,[0,0.72,0.60],0.38,0.28,0.10,CY3,20,14);
+   E(5,[-0.18,0.86,0.62],0.16,0.13,0.08,AM3,14,10);E(5,[0.20,0.80,0.62],0.14,0.16,0.08,BR3,14,10);
+   TC(6,[[0.62,1.55,-0.45],[0.95,1.15,-0.65],[0.90,0.45,-0.55]],0.045,CY3,8,false);
+   [0.52,-0.52].forEach(function(x){C(6,[x,0.06,0.40],[x,-0.08,0.40],0.07,0.07,ES3,12)});
+  }
+ }else if(chave==='tv'){
+  n=7;escala=0.86;centroY=1.10;
+  B(0,[0,1.30,0],2.45,1.42,0.14,CY3,0);
+  B(1,[0,2.04,0],2.55,0.10,0.20,BR3,0);B(1,[0,0.56,0],2.55,0.10,0.20,BR3,0);
+  B(1,[-1.26,1.30,0],0.10,1.55,0.20,BR3,0);B(1,[1.26,1.30,0],0.10,1.55,0.20,BR3,0);
+  B(2,[0,1.30,0.09],2.28,1.26,0.04,BR3,0);
+  E(2,[0.62,1.62,0.13],0.24,0.24,0.03,AM3,18,12);
+  TC(2,[[-1.05,0.78,0.13],[-0.55,1.22,0.13],[-0.05,0.86,0.13],[0.45,1.30,0.13],[1.05,0.92,0.13]],0.035,CY3,6,false);
+  T(3,[0,0.52,0],[0,0.22,0],0.09,CY3,12);B(3,[0,0.16,0],1.25,0.10,0.62,BR3,0);
+  for(let k=0;k<4;k++)C(4,[1.30,1.62-k*0.22,0],[1.40,1.62-k*0.22,0],0.045,0.045,k===0?AM3:CY3,10);
+  C(5,[-0.85,0.38,0.28],[0.85,0.38,0.28],0.11,0.11,CY3,18);
+  for(let k=0;k<7;k++)E(5,[-0.66+k*0.22,0.38,0.39],0.045,0.045,0.03,BR3,10,8);
+  TC(6,[[0.9,0.65,-0.10],[1.15,0.35,-0.30],[0.95,0.05,-0.45]],0.028,ES3,6,false);
+  E(6,[0,0.60,0.12],0.035,0.035,0.03,AM3,10,8);
+ }else if(chave==='aviao'||chave==='foguete'){
+  n=7;escala=0.84;centroY=1.05;
+  if(chave==='aviao'){
+   C(0,[-1.35,1.05,0],[1.05,1.05,0],0.34,0.38,CY3,26);
+   C(0,[1.05,1.05,0],[1.62,1.05,0],0.38,0.05,CY3,26);
+   C(0,[-1.35,1.05,0],[-1.72,1.18,0],0.34,0.12,CY3,22);
+   BG(1,[-0.05,0.92,0],0.85,0.09,2.85,BR3,0,0.10,0);
+   [0.95,-0.95].forEach(function(z){C(2,[0.18,0.72,z],[-0.42,0.72,z],0.20,0.23,CY3,20);
+    C(2,[0.20,0.72,z],[0.30,0.72,z],0.16,0.16,ES3,18);T(2,[-0.05,0.88,z],[-0.05,1.02,z*0.55],0.045,CY3,8)});
+   BG(3,[-1.52,1.52,0],0.55,0.78,0.09,BR3,0,0,-0.35);
+   BG(3,[-1.55,1.18,0],0.50,0.08,1.25,BR3,0,0,0);
+   for(let k=0;k<7;k++){const x=0.85-k*0.28;[0.37,-0.37].forEach(function(z){E(4,[x,1.20,z],0.065,0.065,0.03,AM3,10,8)})}
+   [[0.75,0],[-0.25,0.42],[-0.25,-0.42]].forEach(function(p){
+    T(5,[p[0],0.78,p[1]],[p[0],0.34,p[1]],0.04,CY3,8);
+    TO(5,[p[0],0.28,p[1]],0.15,0.06,ES3,'z',20,10);});
+   T(6,[-1.30,1.38,0],[1.25,1.38,0],0.025,AM3,6);
+   [1.42,-1.42].forEach(function(z){E(6,[-0.18,0.98,z],0.07,0.07,0.07,z>0?AM3:BR3,10,8)});
+  }else{
+   C(0,[0,0.55,0],[0,1.75,0],0.42,0.42,CY3,28);
+   C(1,[0,1.75,0],[0,2.42,0],0.42,0.03,BR3,28);
+   TO(2,[0,1.42,0.40],0.17,0.045,AM3,'z',24,10);
+   C(2,[0,1.42,0.36],[0,1.42,0.44],0.14,0.14,ES3,22);
+   for(let k=0;k<3;k++){const a=k/3*Math.PI*2+0.5;
+    BG(3,[Math.cos(a)*0.52,0.52,Math.sin(a)*0.52],0.10,0.78,0.52,BR3,0,-a,0);}
+   C(4,[0,0.28,0],[0,0.58,0],0.24,0.38,CY3,22);
+   C(5,[0,0.30,0],[0,-0.42,0],0.20,0.02,AM3,20);
+   C(5,[0,0.18,0],[0,-0.62,0],0.11,0.01,BR3,16);
+   TO(6,[0,1.05,0],0.44,0.035,AM3,'y',32,8);
+   TO(6,[0,0.68,0],0.44,0.03,BR3,'y',32,8);
+  }
+ }else if(chave==='barco'){
+  n=7;escala=0.84;centroY=0.95;
+  BG(0,[0,0.55,0],2.70,0.55,1.05,CY3,0,0,0);
+  BG(0,[1.42,0.68,0],0.75,0.48,0.82,CY3,0,0,0.42);
+  BG(0,[-1.42,0.66,0],0.55,0.50,0.95,CY3,0,0,-0.30);
+  B(1,[0,0.88,0],2.55,0.14,1.12,BR3,0);
+  [0.58,-0.58].forEach(function(z){T(1,[-1.25,1.22,z],[1.35,1.22,z],0.028,BR3,8);
+   for(let k=0;k<6;k++)T(1,[-1.15+k*0.48,0.92,z],[-1.15+k*0.48,1.22,z],0.022,CY3,6)});
+  B(2,[-1.48,0.72,0],0.34,0.62,0.42,CY3,0);
+  for(let k=0;k<3;k++){const a=k/3*Math.PI*2;BG(2,[-1.72,0.34+Math.sin(a)*0.20,Math.cos(a)*0.20],0.05,0.34,0.16,AM3,a,0,0)}
+  B(3,[-0.25,1.28,0],1.05,0.68,0.85,CY3,0);
+  B(3,[-0.25,1.38,0.45],0.88,0.36,0.05,BR3,0);B(3,[-0.25,1.68,0],1.20,0.10,0.98,BR3,0);
+  T(4,[0.72,0.92,0],[0.72,2.45,0],0.045,CY3,10);
+  BG(4,[0.38,1.78,0],0.72,1.15,0.04,BR3,0,0,0.30);
+  BG(4,[1.02,1.62,0],0.55,0.88,0.04,CY3,0,0,-0.28);
+  T(4,[0.72,2.45,0],[1.55,0.95,0],0.018,BR3,6);T(4,[0.72,2.45,0],[-1.25,1.05,0],0.018,BR3,6);
+  B(5,[-1.62,0.42,0],0.10,0.62,0.34,BR3,0);
+  TO(6,[-0.95,1.28,0.52],0.20,0.065,AM3,'z',24,10);
+  E(6,[1.55,1.02,0],0.07,0.07,0.07,AM3,10,8);
+ }else if(chave==='camera'||chave==='roteador'||chave==='tomada'){
+  n=chave==='camera'?7:6;escala=0.95;centroY=1.05;
+  if(chave==='camera'){
+   C(0,[0,1.25,-0.55],[0,1.25,0.45],0.42,0.46,CY3,28);
+   B(0,[0,1.72,-0.05],0.72,0.18,1.15,CY3,0);
+   C(1,[0,1.25,0.45],[0,1.25,0.72],0.34,0.28,BR3,28);
+   C(1,[0,1.25,0.70],[0,1.25,0.80],0.22,0.22,ES3,24);
+   E(1,[0,1.25,0.82],0.13,0.13,0.05,AM3,16,12);
+   B(2,[0,0.92,0.30],0.42,0.24,0.42,CY3,0);
+   for(let k=0;k<8;k++){const a=k/8*Math.PI*2;E(3,[Math.cos(a)*0.40,1.25+Math.sin(a)*0.40,0.58],0.045,0.045,0.045,AM3,10,8)}
+   T(4,[0,0.88,-0.25],[0,0.42,-0.55],0.07,CY3,10);
+   C(4,[0,0.36,-0.62],[0,0.20,-0.62],0.34,0.38,BR3,24);
+   AR(5,[0,1.95,0],0.34,Math.PI*0.18,Math.PI*0.82,0.028,BR3);
+   AR(5,[0,1.95,0],0.55,Math.PI*0.22,Math.PI*0.78,0.028,CY3);
+   E(5,[0,1.95,0],0.055,0.055,0.055,AM3,10,8);
+   T(6,[0.42,1.55,-0.45],[0.72,2.05,-0.55],0.032,CY3,8);E(6,[0.74,2.10,-0.56],0.055,0.055,0.055,BR3,10,8);
+  }else if(chave==='roteador'){
+   B(0,[0,0.72,0],1.85,0.34,1.15,CY3,0);
+   B(0,[0,0.92,0],1.65,0.10,0.95,BR3,0);
+   [-0.72,0,0.72].forEach(function(x,i){
+    T(1,[x,0.88,-0.42],[x+(i-1)*0.28,2.05,-0.58],0.055,CY3,10);
+    C(1,[x+(i-1)*0.28,1.92,-0.58],[x+(i-1)*0.28,2.12,-0.58],0.075,0.06,BR3,12);});
+   for(let k=0;k<4;k++)B(2,[-0.60+k*0.40,0.72,-0.60],0.28,0.20,0.08,ES3,0);
+   for(let k=0;k<6;k++)E(3,[-0.68+k*0.27,0.78,0.60],0.04,0.04,0.03,k===2?AM3:BR3,10,8);
+   AR(4,[0,1.05,0.20],0.42,Math.PI*0.15,Math.PI*0.85,0.03,BR3);
+   AR(4,[0,1.05,0.20],0.68,Math.PI*0.20,Math.PI*0.80,0.03,CY3);
+   AR(4,[0,1.05,0.20],0.94,Math.PI*0.25,Math.PI*0.75,0.03,CY3);
+   E(4,[0,1.05,0.20],0.06,0.06,0.06,AM3,10,8);
+   [0.72,-0.72].forEach(function(x){[0.42,-0.42].forEach(function(z){C(5,[x,0.55,z],[x,0.42,z],0.07,0.07,ES3,10)})});
+  }else{
+   B(0,[0,1.05,0],1.05,1.35,0.42,CY3,0);
+   B(0,[0,1.05,0.24],0.88,1.18,0.08,BR3,0);
+   [0.22,-0.22].forEach(function(x){C(1,[x,1.28,-0.20],[x,1.28,-0.62],0.055,0.055,AM3,12)});
+   C(2,[0,0.82,0.28],[0,0.82,0.42],0.20,0.20,AM3,22);
+   B(3,[0,1.42,0.30],0.62,0.28,0.04,ES3,0);
+   for(let k=0;k<4;k++)B(3,[-0.21+k*0.14,1.42,0.33],0.09,0.16,0.02,BR3,0);
+   AR(4,[0,1.88,0.15],0.30,Math.PI*0.15,Math.PI*0.85,0.026,BR3);
+   AR(4,[0,1.88,0.15],0.52,Math.PI*0.20,Math.PI*0.80,0.026,CY3);
+   [[-0.42,1.58],[0.42,1.58],[-0.42,0.52],[0.42,0.52]].forEach(function(p){
+    C(5,[p[0],p[1],0.28],[p[0],p[1],0.36],0.045,0.045,CY3,10)});
+  }
+ }else if(chave==='loja'){
+  n=6;escala=0.84;centroY=1.0;
+  B(0,[0,1.02,-0.25],2.45,1.95,0.95,CY3,0);
+  B(0,[0,1.08,0.30],2.05,1.45,0.08,BR3,0);
+  for(let k=0;k<3;k++){B(1,[0,0.62+k*0.48,0.42],1.90,0.07,0.42,BR3,0);
+   for(let j=0;j<5;j++){const x=-0.76+j*0.38;
+    if((k+j)%2)B(2,[x,0.82+k*0.48,0.46],0.24,0.34,0.24,(k+j)%3===0?AM3:CY3,0);
+    else C(2,[x,0.66+k*0.48,0.46],[x,1.00+k*0.48,0.46],0.11,0.11,(k+j)%3===0?AM3:BR3,14);
+    B(3,[x,0.60+k*0.48,0.66],0.20,0.11,0.03,AM3,0);}}
+  B(4,[0.78,0.48,0.78],0.62,0.55,0.55,CY3,0);
+  BG(4,[0.78,0.92,0.70],0.52,0.38,0.06,BR3,-0.25,0,0);
+  for(let k=0;k<6;k++)BG(5,[-1.05+k*0.42,2.12,0.48],0.40,0.08,0.85,k%2?BR3:AM3,0.42,0,0);
+  B(5,[0,2.32,-0.10],1.55,0.34,0.14,BR3,0);
+ }else if(chave==='cidade'||chave==='mapa'){
+  n=chave==='cidade'?7:6;escala=0.82;centroY=0.85;giroBase=-0.55;
+  B(0,[0,0.16,0],2.90,0.32,2.30,CY3,0);
+  for(let k=0;k<4;k++){B(1,[0,0.34,-0.84+k*0.56],2.90,0.04,0.20,ES3,0);
+   B(1,[-1.08+k*0.72,0.34,0],0.20,0.04,2.30,ES3,0);}
+  const alturas=[0.9,1.5,0.7,1.9,1.1,0.8,1.65,0.65,1.25,0.95,1.75,0.75];
+  alturas.forEach(function(h,i){
+   const x=-1.08+(i%4)*0.72,z=-0.84+Math.floor(i/4)*0.84;
+   B(2,[x,0.36,z],0.52,0.10,0.58,BR3,0);
+   B(3,[x,0.40+h/2,z],0.42,h,0.46,i%4===0?BR3:CY3,0);
+   for(let f=0;f<Math.floor(h/0.28);f++)T(3,[x-0.22,0.62+f*0.28,z+0.24],[x+0.22,0.62+f*0.28,z+0.24],0.014,AM3,5);
+  });
+  TC(4,[[-1.45,0.42,1.02],[-0.6,0.95,1.05],[0.4,0.95,1.05],[1.45,0.42,1.02]],0.055,BR3,8,false);
+  B(4,[0,0.34,1.08],2.90,0.05,0.30,CY3,0);
+  if(chave==='cidade'){
+   B(5,[0.95,2.05,-0.55],0.72,0.45,0.06,BR3,0);
+   T(5,[0.95,1.80,-0.55],[0.95,1.45,-0.55],0.03,CY3,8);
+   for(let k=0;k<6;k++){const x=-1.25+k*0.5;T(6,[x,0.36,0.92],[x,0.72,0.92],0.035,CY3,8);E(6,[x,0.92,0.92],0.17,0.20,0.17,BR3,12,10)}
+  }else{
+   TC(5,[[-1.25,0.48,0.85],[-0.55,0.52,0.10],[0.25,0.52,-0.35],[1.05,0.55,-0.80]],0.045,AM3,8,false);
+   E(5,[1.08,0.82,-0.82],0.13,0.20,0.13,AM3,14,10);
+   C(5,[1.08,0.52,-0.82],[1.08,0.68,-0.82],0.035,0.01,AM3,10);
+  }
+ }else if(chave==='sofa'||chave==='cama'||chave==='cadeira'||chave==='mesa'||chave==='ventilador'||chave==='arcondicionado'){
+  escala=0.88;centroY=0.95;
+  if(chave==='sofa'){
+   n=7;B(0,[0,0.62,0],2.35,0.55,1.05,CY3,0);
+   [-0.58,0.58].forEach(function(x){B(1,[x,0.98,0.08],1.02,0.34,0.92,BR3,0)});
+   BG(2,[0,1.28,-0.42],2.35,0.95,0.34,CY3,-0.14,0,0);
+   [-1.22,1.22].forEach(function(x){B(3,[x,1.02,0],0.34,0.85,1.08,CY3,0)});
+   [-0.58,0.58].forEach(function(x){BG(4,[x,1.30,-0.22],0.92,0.62,0.24,BR3,-0.20,0,0)});
+   B(4,[-0.95,1.18,0.28],0.42,0.42,0.18,AM3,0.3);
+   [-1.0,1.0].forEach(function(x){[0.42,-0.42].forEach(function(z){C(5,[x,0.34,z],[x,0.08,z],0.06,0.06,ES3,10)})});
+   T(6,[-1.05,0.90,0.56],[1.05,0.90,0.56],0.025,AM3,8);
+  }else if(chave==='cama'){
+   n=7;B(0,[0,0.48,0],1.85,0.38,2.55,CY3,0);
+   B(1,[0,1.05,-1.28],1.85,1.25,0.16,CY3,0);
+   B(2,[0,0.82,0],1.72,0.34,2.42,BR3,0);
+   [-0.45,0.45].forEach(function(x){E(3,[x,1.08,-0.88],0.40,0.16,0.34,BR3,16,12)});
+   B(4,[0,0.92,0.48],1.76,0.20,1.55,CY3,0);
+   BG(4,[0,1.02,-0.22],1.76,0.16,0.42,AM3,0.35,0,0);
+   [-0.80,0.80].forEach(function(x){[-1.12,1.12].forEach(function(z){C(5,[x,0.30,z],[x,0.02,z],0.07,0.07,ES3,10)})});
+   B(6,[0,0.72,1.30],1.85,0.55,0.14,CY3,0);
+  }else if(chave==='cadeira'){
+   n=6;
+   [[-0.48,0.42],[0.48,0.42],[-0.48,-0.42],[0.48,-0.42]].forEach(function(p){
+    T(0,[p[0],0.92,p[1]],[p[0]*1.12,0.06,p[1]*1.12],0.055,CY3,10)});
+   B(1,[0,0.98,0],1.25,0.16,1.05,CY3,0);
+   BG(2,[0,1.62,-0.52],1.25,1.15,0.16,CY3,-0.12,0,0);
+   [-0.68,0.68].forEach(function(x){B(3,[x,1.34,0.02],0.16,0.12,0.95,BR3,0);
+    T(3,[x,1.30,0.42],[x,0.98,0.42],0.04,CY3,8)});
+   E(4,[0,1.12,0.05],0.52,0.13,0.44,BR3,18,12);
+   T(5,[-0.55,0.42,0.48],[0.55,0.42,0.48],0.03,AM3,8);
+  }else if(chave==='mesa'){
+   n=6;
+   [[-0.95,0.55],[0.95,0.55],[-0.95,-0.55],[0.95,-0.55]].forEach(function(p){
+    B(0,[p[0],0.55,p[1]],0.14,1.10,0.14,CY3,0)});
+   B(1,[0,1.16,0],2.30,0.14,1.40,BR3,0);
+   B(2,[0.55,0.88,0.52],1.05,0.42,0.30,CY3,0);
+   T(3,[0.35,0.88,0.70],[0.75,0.88,0.70],0.035,AM3,8);
+   B(4,[-0.62,1.34,-0.25],0.72,0.10,0.52,CY3,0.2);
+   C(4,[0.62,1.24,0.28],[0.62,1.52,0.28],0.13,0.11,AM3,16);
+   E(4,[-0.15,1.38,0.38],0.16,0.16,0.16,BR3,14,10);
+   T(5,[-0.95,0.30,0.55],[0.95,0.30,0.55],0.03,CY3,8);
+  }else if(chave==='ventilador'){
+   n=7;C(0,[0,0.14,0],[0,0.30,0],0.58,0.46,CY3,26);
+   T(1,[0,0.28,0],[0,1.05,0],0.075,CY3,12);
+   C(2,[0,1.42,-0.42],[0,1.42,0.05],0.24,0.28,CY3,20);
+   for(let k=0;k<3;k++){const a=k/3*Math.PI*2+0.5;
+    BG(3,[Math.cos(a)*0.42,1.42+Math.sin(a)*0.42,0.14],0.52,0.30,0.05,BR3,0,0,a+0.55);}
+   C(3,[0,1.42,0.08],[0,1.42,0.24],0.14,0.14,AM3,18);
+   TO(4,[0,1.42,0.20],0.78,0.035,CY3,'z',40,8);
+   TO(4,[0,1.42,0.20],0.52,0.022,BR3,'z',32,6);
+   TO(4,[0,1.42,0.20],0.27,0.018,BR3,'z',24,6);
+   for(let k=0;k<12;k++){const a=k/12*Math.PI*2;T(4,[Math.cos(a)*0.14,1.42+Math.sin(a)*0.14,0.20],[Math.cos(a)*0.78,1.42+Math.sin(a)*0.78,0.20],0.012,CY3,5)}
+   for(let k=0;k<3;k++)C(5,[-0.22+k*0.22,0.42,0.30],[-0.22+k*0.22,0.42,0.42],0.055,0.055,k===1?AM3:BR3,12);
+   TC(6,[[-0.75,1.90,0.55],[-1.15,1.65,0.75],[-1.35,1.35,0.85]],0.028,BR3,6,false);
+   TC(6,[[0.75,1.90,0.55],[1.15,1.65,0.75],[1.35,1.35,0.85]],0.028,BR3,6,false);
+  }else{
+   n=7;B(0,[0,1.55,0],2.25,0.78,0.55,CY3,0);
+   B(1,[0,1.30,0.30],2.02,0.30,0.08,BR3,0);
+   for(let k=0;k<5;k++)BG(2,[0,1.42-k*0.11,0.38],1.95,0.055,0.16,CY3,0.55,0,0);
+   B(3,[0.82,1.72,0.30],0.42,0.24,0.04,AM3,0);
+   B(4,[0.95,0.62,0.55],0.34,0.78,0.10,CY3,0);
+   B(4,[0.95,0.82,0.62],0.24,0.30,0.03,BR3,0);
+   for(let k=0;k<3;k++)TC(5,[[-0.70+k*0.70,1.12,0.45],[-0.82+k*0.70,0.72,0.70],[-0.62+k*0.70,0.34,0.85]],0.030,BR3,6,false);
+   T(6,[-1.05,1.92,0],[1.05,1.92,0],0.03,AM3,8);
+  }
+ }else{ // generico: nucleo com aneis em 3 eixos (volume em todo angulo)
+  n=6;escala=0.95;centroY=1.05;
+  C(0,[0,0.12,0],[0,0.30,0],0.70,0.55,CY3,28);
+  TO(1,[0,1.15,0],0.85,0.045,CY3,'z',44,10);
+  TO(1,[0,1.15,0],0.85,0.045,BR3,'x',44,10);
+  TO(1,[0,1.15,0],0.85,0.045,CY3,'y',44,10);
+  for(let k=0;k<6;k++){const a=k/6*Math.PI*2;
+   E(2,[Math.cos(a)*0.85,1.15+Math.sin(a)*0.85,0],0.09,0.09,0.09,k%2?AM3:BR3,12,10);
+   E(2,[0,1.15+Math.sin(a)*0.85,Math.cos(a)*0.85],0.07,0.07,0.07,BR3,10,8);}
+  E(3,[0,1.15,0],0.38,0.38,0.38,AM3,22,16);
+  E(3,[0,1.15,0],0.24,0.24,0.24,BR3,18,14);
+  for(let k=0;k<8;k++){const a=k/8*Math.PI*2;
+   T(4,[Math.cos(a)*0.40,1.15+Math.sin(a)*0.40,0],[Math.cos(a)*0.82,1.15+Math.sin(a)*0.82,0],0.02,CY3,6)}
+  TO(5,[0,0.34,0],0.62,0.03,AM3,'y',36,8);
+ }
+ const partes=G.partes.slice(0,n);
+ // escala pra caber inteira no palco do celular em pe (sem cortar ponta)
+ const AJUSTE_ESCALA={relogio:0.66,alarme:0.66,bicicleta:0.48,carro:0.49,casa:0.50,robo:0.80,capacete:0.79,computador:0.65,tv:0.61,aviao:0.47,barco:0.46,roteador:0.77,loja:0.66,cidade:0.56,mapa:0.56,sofa:0.59,cama:0.60,cadeira:0.90,mesa:0.72,ventilador:0.60,arcondicionado:0.73,foguete:0.72,camera:0.90,generico:0.88};
+ if(AJUSTE_ESCALA[chave])escala=AJUSTE_ESCALA[chave];
+ // centro vertical real do modelo (caixa envolvente), pra nao deslocar no palco
+ let minY=1e9,maxY=-1e9;
+ partes.forEach(function(P){for(let i=1;i<P.pos.length;i+=3){if(P.pos[i]<minY)minY=P.pos[i];if(P.pos[i]>maxY)maxY=P.pos[i]}});
+ if(isFinite(minY)&&isFinite(maxY))centroY=(minY+maxY)/2;
+ return {partes:partes,escala:escala,centroY:centroY,giroBase:giroBase};
+}
+function garantirModelo3D(chave){
+ if(!prepararHolo3D())return null;
+ if(!holo3d.modelos)holo3d.modelos={};
+ if(holo3d.modelos[chave])return holo3d.modelos[chave];
+ const gl=holo3d.gl;
+ const modelo=gerarModelo3D(chave);
+ const buffers=modelo.partes.map(function(P,indicePeca){
+  function buf(dados,tipo){const b=gl.createBuffer();gl.bindBuffer(tipo,b);gl.bufferData(tipo,dados,gl.STATIC_DRAW);return b}
+  // centroide da peca: direcao de desmonte + ponto tocavel projetado
+  let cx=0,cy=0,cz=0;const total=P.pos.length/3||1;
+  for(let i=0;i<P.pos.length;i+=3){cx+=P.pos[i];cy+=P.pos[i+1];cz+=P.pos[i+2]}
+  cx/=total;cy/=total;cz/=total;
+  let dx=cx,dy=cy-modelo.centroY,dz=cz;const l=Math.hypot(dx,dy,dz)||1;
+  if(l<0.38){const angP=indicePeca/modelo.partes.length*Math.PI*2-Math.PI/2;
+   dx=Math.cos(angP)*0.85;dy=Math.sin(angP)*0.85;dz=indicePeca%2?0.5:-0.5;
+   const l2=Math.hypot(dx,dy,dz);dx/=l2;dy/=l2;dz/=l2}
+  else{dx/=l;dy/=l;dz/=l}
+  return {pos:buf(new Float32Array(P.pos),gl.ARRAY_BUFFER),nor:buf(new Float32Array(P.nor),gl.ARRAY_BUFFER),
+   cor:buf(new Float32Array(P.cor),gl.ARRAY_BUFFER),idx:buf(new Uint32Array(P.idx),gl.ELEMENT_ARRAY_BUFFER),
+   nIdx:P.idx.length,linhas:buf(new Float32Array(P.linhas),gl.ARRAY_BUFFER),nLinhas:P.linhas.length/3,
+   centro:[cx,cy,cz],dir:[dx,dy,dz]};
+ });
+ const pronto={buffers:buffers,escala:modelo.escala,centroY:modelo.centroY,giroBase:modelo.giroBase,total:buffers.length};
+ holo3d.modelos[chave]=pronto;
+ return pronto;
+}
+// Desenha o objeto 3D real com o toque atual. Retorna false sem WebGL.
+function desenharObjeto3D(ctx,chave,p,t){
+ const modelo=garantirModelo3D(chave);
+ if(!modelo)return false;
+ const cv=holo3d.cv,gl=holo3d.gl,loc=holo3d.loc;
+ const dpr=Math.min(1.75,window.devicePixelRatio||1);
+ const W=window.innerWidth,H=window.innerHeight;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ cv.style.display='block';
+ gl.viewport(0,0,cv.width,cv.height);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ gl.useProgram(holo3d.prog);
+ const total=modelo.total;
+ const giro=modelo.giroBase+holoGiroExtra+holoToque.giro*Math.PI/180;
+ const inclinacao=0.14+holoToque.inclin*Math.PI/180;
+ const cg=Math.cos(giro),sg=Math.sin(giro),ci=Math.cos(inclinacao),si=Math.sin(inclinacao);
+ const escala=(W<560?modelo.escala:modelo.escala*1.08)*holoToque.zoom;
+ const vista=[escala,0,0,0, 0,escala,0,0, 0,0,1,0, holoToque.panX*0.005,-1.02-holoToque.panY*0.005,-5.6,1];
+ const rotY=[cg,0,-sg,0, 0,1,0,0, sg,0,cg,0, 0,0,0,1];
+ const rotX=[1,0,0,0, 0,ci,si,0, 0,-si,ci,0, 0,0,0,1];
+ const base=multiplicaMatriz(vista,multiplicaMatriz(rotX,rotY));
+ const proj=matrizPerspectiva(0.72,W/H,0.1,30);
+ gl.uniform1f(loc.tempo,t);
+ if(!holoToque.explodidoPeca)holoToque.explodidoPeca={};
+ const ancorasPx=[];
+ for(let i=0;i<total;i++){
+  const B=modelo.buffers[i];
+  const q=Math.max(0,Math.min(1,p*total-i));
+  const suave=q*q*(3-2*q),entra=1-suave;
+  const alvoExplodido=Math.max(holoToque.explodido,holoToque.soltas[i]?1:0);
+  const ant=holoToque.explodidoPeca[i]==null?alvoExplodido:holoToque.explodidoPeca[i];
+  const ex=ant+(alvoExplodido-ant)*0.16;holoToque.explodidoPeca[i]=ex;
+  const flutua=ex>0.02?Math.sin(t*1.6+i*1.7)*0.045*ex:0;
+  const dx=B.dir[0]*(ex*0.72+entra*1.15);
+  const dy=B.dir[1]*(ex*0.72+entra*1.15)+entra*0.55+flutua;
+  const dz=B.dir[2]*(ex*0.72+entra*1.15)-entra*0.5;
+  const s=0.55+0.45*suave;
+  // escala em volta do centro do objeto (nao da origem do mundo)
+  const modeloMat=[s,0,0,0, 0,s,0,0, 0,0,s,0,
+   dx,dy+(1-s)*modelo.centroY,dz,1];
+  const mundo=multiplicaMatriz(base,modeloMat);
+  gl.uniformMatrix4fv(loc.modelo,false,new Float32Array(mundo));
+  gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiplicaMatriz(proj,mundo)));
+  const entrando=q<1&&q>0;
+  gl.uniform3f(loc.corBase,entrando?0.25:0.10,entrando?0.95:0.72,entrando?0.62:1.0);
+  if(q>0){
+   gl.bindBuffer(gl.ARRAY_BUFFER,B.pos);gl.enableVertexAttribArray(loc.p);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,B.nor);gl.enableVertexAttribArray(loc.n);gl.vertexAttribPointer(loc.n,3,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,B.cor);gl.enableVertexAttribArray(loc.c);gl.vertexAttribPointer(loc.c,1,gl.FLOAT,false,0,0);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.idx);
+   gl.depthMask(false);
+   gl.uniform1f(loc.alfa,0.42*suave);
+   gl.drawElements(gl.TRIANGLES,B.nIdx,gl.UNSIGNED_INT,0);
+   gl.depthMask(true);
+   gl.uniform1f(loc.alfa,0.85*suave);
+   gl.bindBuffer(gl.ARRAY_BUFFER,B.linhas);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);
+   gl.disableVertexAttribArray(loc.n);gl.vertexAttrib3f(loc.n,0,0,1);
+   gl.disableVertexAttribArray(loc.c);gl.vertexAttrib1f(loc.c,1);
+   gl.drawArrays(gl.LINES,0,B.nLinhas);
+  }
+  // ponto tocavel da peca projetado na tela
+  const mvp=multiplicaMatriz(proj,mundo);
+  const v=[B.centro[0],B.centro[1],B.centro[2],1];const r=[0,0,0,0];
+  for(let l=0;l<4;l++){let soma2=0;for(let k=0;k<4;k++)soma2+=mvp[k*4+l]*v[k];r[l]=soma2}
+  ancorasPx.push([(r[0]/r[3]*0.5+0.5)*W,(-r[1]/r[3]*0.5+0.5)*H]);
+ }
+ holoToqueInfo={chave:chave,total:total,ancoras:null,ancorasPx:ancorasPx};
+ // nos tocaveis pequenos sobre as pecas (sem texto, silencio do palco)
+ if(ctx&&p>=0.55){
+  ctx.save();
+  for(let i=0;i<total;i++){
+   const q=Math.max(0,Math.min(1,p*total-i));if(q<0.55)continue;
+   const a=ancorasPx[i];const solta=!!holoToque.soltas[i]||holoToque.explodido>0.5;
+   ctx.beginPath();ctx.arc(a[0],a[1],solta?11:7,0,Math.PI*2);
+   ctx.fillStyle=solta?'rgba(52,211,153,0.30)':'rgba(14,165,233,0.20)';ctx.fill();
+   ctx.strokeStyle=solta?'rgba(52,211,153,0.95)':'rgba(125,211,252,0.75)';ctx.lineWidth=1.4;ctx.stroke();
+   ctx.beginPath();ctx.arc(a[0],a[1],2.2,0,Math.PI*2);ctx.fillStyle='rgba(224,242,254,0.95)';ctx.fill();
+  }
+  ctx.restore();
+ }
+ return true;
+}
+
 // v112: HUD fino em camadas (padrao generico de laboratorio holografico):
 // regua superior com ticks e leitura real (hora/versao/estado), engrenagens
 // laterais girando devagar, aneis segmentados, cantos chanfrados e painel de
@@ -1947,6 +2708,7 @@ function comandoHolo(v,t){
 function comandoManos(v,t){
  const NL=String.fromCharCode(10);
  const feito=[
+  'Objeto 3D real tocavel (v158): ordem do Senhor Chefe em 28/12/2026 noite — a foto empilhada ainda parecia papel ao girar, entao o holograma virou modelo 3D procedural de verdade (WebGL proprio, sem biblioteca): relogio com caixa/pulseira curva/ponteiros na hora real, moto, bicicleta, carro, casa, robo, capacete, celular, computador, geladeira, TV, fogao, maquina de lavar, aviao, foguete, barco, camera, roteador, tomada, loja, cidade/mapa, sofa, cama, cadeira, mesa, ventilador, ar-condicionado e nucleo generico — todos com volume frente/lado/tras em qualquer angulo 360, montando peca por peca, desmontando no botao/toque duplo/toque na peca (peca voa pra fora na direcao dela e encaixa de volta), fundo do laboratorio parado e leve. Foto antiga so como fallback se o aparelho nao tiver WebGL',
   'Holograma com volume 4D (v157): ordem do Senhor Chefe em 28/12/2026 — o objeto nao vira mais papel fino ao girar de lado; agora sao 13 camadas do objeto empilhadas em profundidade (translateZ de -54 a +54px) dentro de um volume preserve-3d, entao em qualquer angulo 360 ele mostra corpo/espessura, com as pecas explodidas ganhando parallax de profundidade conforme o giro. Fundo do laboratorio continua fixo, leve (mesma imagem reaproveitada, sem biblioteca)',
   'Testa celular sem APK fantasma (v157): a pagina sobe de versao sem recompilar o app, entao o “testa celular” parou de comparar o APK com a versao da pagina (mandava instalar um APK v155 que nao existe e travava o checklist de permissoes). Agora ele compara com o APK real baixavel em /jarves.apk (v154): APK v154 ou mais novo conta como atual e o proximo passo volta a ser a primeira permissao que falta (microfone, bolinha, ler tela, assistente padrao); so APK mais velho que v154 recebe a ordem de baixar o link direto e instalar por cima sem apagar dados',
   'APK baixavel direto da Jarves (v154): o app Android foi recompilado alinhado na v154 (por dentro ele ainda era v152, entao o “testa celular” mandava instalar um APK v153 que nao existia) e agora baixa da propria Jarves em https://jarves-ia.onrender.com/jarves.apk — antes esse endereco dava 404 e o arquivo so existia solto no chat. Falando “app android” ela comeca o download na hora. Textos velhos que mandavam APK antigo corrigidos pro link direto. Falta ele baixar, instalar por cima (sem apagar dados), abrir e falar “testa celular”',
@@ -2293,7 +3055,7 @@ async function sincronizarMemoria(auto){
 // Se o servidor tiver versao maior, avisa na telinha. "atualizar jarves"
 // limpa o cache do service worker e recarrega buscando a pagina nova,
 // sem apagar memoria, notas, lista nem nada guardado no aparelho.
-const VERSAO_JARVES='v157';
+const VERSAO_JARVES='v158';
 const VERSAO_APK_ATUAL='v154'; // APK real baixavel em /jarves.apk; pagina sobe sem recompilar o app, entao nao comparar APK com a versao da pagina
 function numeroVersao(x){const n=parseInt(String(x||'').replace(/[^0-9]/g,''),10);return isNaN(n)?0:n}
 async function versaoDoServidor(){
@@ -5046,11 +5808,11 @@ document.getElementById('tela').onclick=async()=>{try{const stream=await navigat
 document.getElementById('foto').onclick=()=>document.getElementById('arq').click();document.getElementById('arq').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{estadoAudio('pensando');const img=String(rd.result).split(',')[1];const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Olha esta foto que o Senhor Chefe mandou e diz o que é, o que está escrito e o que ele pode fazer, curto e direto em pt-BR.',imageBase64:img,mimeType:f.type||'image/jpeg'})});const j=await r.json();add(j.reply||'Não consegui olhar a foto.','ia');falar(j.reply||'')};rd.readAsDataURL(f)};
 let p;addEventListener('appinstalled',()=>{try{localStorage.setItem('jarves-instalada','sim')}catch(e){}const b=document.getElementById('install');if(b)b.style.display='none'});addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;document.getElementById('install').style.display='block'});document.getElementById('install').onclick=()=>p&&p.prompt();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script></body></html>`));
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-app.get('/health', (req,res)=>res.json({ok:true,versao:'v157',criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',ias:{gemini:true,groq:groqAtiva(),manus:'fora'}}));
+app.get('/health', (req,res)=>res.json({ok:true,versao:'v158',criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',ias:{gemini:true,groq:groqAtiva(),manus:'fora'}}));
 // Diagnostico honesto (v98): o que esta de pe, sem expor chave nem dado sensivel.
 app.get('/diagnostico', limiteRequisicoes(30), (req,res)=>{
   const m=getMemory();
-  res.json({versao:'v157',servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:bancoRemotoStatus().configurado?('banco externo permanente ligado'+(bancoRemotoStatus().ultimoEnvio?' · ultimo envio '+bancoRemotoStatus().ultimoEnvio:' · aguardando primeiro envio')):'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura; banco permanente pronto na v128, falta JARVES_DB_URL/JARVES_DB_TOKEN no Render)',bancoRemoto:bancoRemotoStatus()},fila:filaStatus(),seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO,manus:'fora'},contas:(contaGoogle()?('google conectado: '+contaGoogle().email):(googleConfigurado()?'google pronto pra conectar em /auth/google':'google aguardando GOOGLE_CLIENT_ID/SECRET no Render'))});
+  res.json({versao:'v158',servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:bancoRemotoStatus().configurado?('banco externo permanente ligado'+(bancoRemotoStatus().ultimoEnvio?' · ultimo envio '+bancoRemotoStatus().ultimoEnvio:' · aguardando primeiro envio')):'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura; banco permanente pronto na v128, falta JARVES_DB_URL/JARVES_DB_TOKEN no Render)',bancoRemoto:bancoRemotoStatus()},fila:filaStatus(),seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO,manus:'fora'},contas:(contaGoogle()?('google conectado: '+contaGoogle().email):(googleConfigurado()?'google pronto pra conectar em /auth/google':'google aguardando GOOGLE_CLIENT_ID/SECRET no Render'))});
 });
 // Estrutura pronta pras contas (v98): lista o que pode conectar via OAuth
 // oficial quando o Senhor Chefe autorizar na tela do servico. Nenhuma senha
@@ -5076,7 +5838,7 @@ function _paginaGoogle(titulo,corpo){
 }
 app.get('/auth/google/status', limiteRequisicoes(30), (req,res)=>{
   const c=contaGoogle();
-  res.json({versao:'v157',configurado:googleConfigurado(),
+  res.json({versao:'v158',configurado:googleConfigurado(),
     conectado:!!c,email:c?c.email:null,nome:c?c.nome:null,
     conectadoEm:c?c.conectadoEm:null,escopos:c?c.escopos:null,
     passo:googleConfigurado()?(c?'conta ligada; fala "contas conectadas" na Jarves':'abrir /auth/google e confirmar na tela oficial do Google')
@@ -5624,7 +6386,7 @@ async function chamarGroq(texto){
     return String(reply).trim();
   } finally { clearTimeout(timer); }
 }
-app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:'v157',gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',manus:'ajuda de fora, sem API de credito',regra:'pergunta curta vai pra Groq se ligada; erro/cota/sem chave cai pro Gemini sozinha; chave so no Render'}));
+app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:'v158',gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',manus:'ajuda de fora, sem API de credito',regra:'pergunta curta vai pra Groq se ligada; erro/cota/sem chave cai pro Gemini sozinha; chave so no Render'}));
 app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
   try{
     const body = req.body||{};
