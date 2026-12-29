@@ -71,6 +71,7 @@ public class AvisoTarefasReceiver extends BroadcastReceiver {
         String ultimo = prefs.getString(CHAVE_ULTIMO, null);
         String maisNovo = ultimo;
         List<String> novos = new ArrayList<String>();
+        java.util.HashSet<String> vistos = new java.util.HashSet<String>();
         for (int k = 0; k < resultados.length(); k++) {
             JSONObject r = resultados.optJSONObject(k);
             if (r == null) continue;
@@ -79,15 +80,19 @@ public class AvisoTarefasReceiver extends BroadcastReceiver {
             if (maisNovo == null || at.compareTo(maisNovo) > 0) maisNovo = at;
             if (ultimo != null && at.compareTo(ultimo) > 0) {
                 String item = r.optString("item", "tarefa");
-                novos.add(item);
+                String chave = at + "|" + item;
+                if (!vistos.contains(chave)) { vistos.add(chave); novos.add(item); }
             }
         }
         if (maisNovo != null && !maisNovo.equals(ultimo)) {
             prefs.edit().putString(CHAVE_ULTIMO, maisNovo).apply();
         }
         if (ultimo == null || novos.isEmpty()) return;
-        int inicio = Math.max(0, novos.size() - 3);
-        for (int k = inicio; k < novos.size(); k++) avisar(ctx, novos.get(k), 1731 + k);
+        // v176: UMA notificacao so (resumo), nunca uma por item/duplicado.
+        String ultimoItem = novos.get(novos.size() - 1);
+        String texto = novos.size() == 1 ? ultimoItem
+            : novos.size() + " trabalhos prontos — ultimo: " + ultimoItem;
+        avisar(ctx, texto, 1731);
     }
 
     private void avisar(Context ctx, String item, int id) {
