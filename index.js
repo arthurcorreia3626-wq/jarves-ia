@@ -6779,7 +6779,7 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
       const {MsEdgeTTS,OUTPUT_FORMAT}=await import('msedge-tts');
       const tts=new MsEdgeTTS();
       await tts.setMetadata('pt-BR-AntonioNeural',OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      const {audioStream}=tts.toStream(texto,{rate:'+18%',pitch:'-8Hz',volume:'+5%'});
+      const {audioStream}=tts.toStream(texto,{rate:'+35%',pitch:'-8Hz',volume:'+5%'});
       const partes=[]; let total=0;
       await Promise.race([
         (async()=>{ for await(const c of audioStream){ partes.push(c); total+=c.length; if(total>3000000) break; } })(),
@@ -6789,7 +6789,7 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
       if(buf.length<1000) throw new Error('edge tts audio vazio');
       guardar(buf,'audio/mpeg','AntonioNeural');
       addLog('voz Antonio ok '+buf.length+' bytes');
-      res.set({'Content-Type':'audio/mpeg','X-Jarves-Voz':'AntonioNeural','X-Jarves-Velocidade':'+18%'});
+      res.set({'Content-Type':'audio/mpeg','X-Jarves-Voz':'AntonioNeural','X-Jarves-Velocidade':'+35%'});
       return res.send(buf);
     }catch(e){ addLog('voz Antonio falhou: '+e.message); }
     // Reserva: Gemini Charon, instruido a falar rapido (cliente ainda acelera 1.15x)
