@@ -152,7 +152,15 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     // antes caia no texto e fechava a copia igual aberta de outro trabalho.
     const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&(!_rid||!x.id)&&k(x.item)===k(item)&&(!_rgrupo||x.grupo===_rgrupo)); if(p){if(_rid&&!p.id)p.id=_rid; p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
-    if(!(bruto||{}).grupo&&d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
+    // v200: resultado velho do mesmo texto nao apaga pedido novo. Antes
+    // qualquer pendente sem grupo com resultado guardado era descartada na
+    // sync: ele pedia o mesmo trabalho de novo, o Render reiniciava e a
+    // tarefa nova sumia na restauracao sem rodar. Agora so barra a copia
+    // velha da tarefa ja concluida (mesmo id) ou, sem id dos dois lados,
+    // pendente que nao e mais nova que o resultado; copia nova (id
+    // diferente) e pedido novo no aparelho (at depois do resultado) entram.
+    const _pid0=idTarefaOk((bruto||{}).id); const _pat=Date.parse((bruto||{}).at||'');
+    if(!(bruto||{}).grupo&&d.results.some(x=>{ if(k(x.item)!==k(item)||x.erro)return false; const _xid=idTarefaOk(x.id); if(_xid&&_pid0)return _xid===_pid0; const _xat=Date.parse(x.at||''); return !(Number.isFinite(_pat)&&Number.isFinite(_xat)&&_pat>_xat); }))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
     const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
     if(lapideTarefa(d,item,String((bruto||{}).grupo||'').slice(0,40),String((bruto||{}).at||''),idTarefaOk((bruto||{}).id)))continue; // v189: copia antiga nao ressuscita cancelada; v195: pelo id
