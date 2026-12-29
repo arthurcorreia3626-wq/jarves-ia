@@ -181,7 +181,7 @@ public class BolhaService extends Service {
             pp.gravity = Gravity.CENTER;
             pp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
             wm.addView(painel, pp);
-            webPainel.loadUrl("https://jarves-ia.onrender.com/?app=v152&painel=bolinha&t=" + System.currentTimeMillis());
+            webPainel.loadUrl("https://jarves-ia.onrender.com/?app=v154&painel=bolinha&t=" + System.currentTimeMillis());
         }
         if (cmd != null && cmd.trim().length() > 0) {
             comandoPendente = cmd.trim();
