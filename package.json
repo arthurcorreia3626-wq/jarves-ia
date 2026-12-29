@@ -13,5 +13,5 @@
     "test": "node --check index.js && node --check memory.js && node testes.mjs && node testes-memoria-remota.mjs"
   },
   "type": "module",
-  "version": "1.0.193"
+  "version": "1.0.194"
 }

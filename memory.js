@@ -65,6 +65,17 @@ let _seqGrupo=0;
 // viravam um grupo so, etapa de um rodava com a base do outro e cancelar
 // ou falhar um mexia nos dois. Contador + aleatorio separa cada trabalho.
 function novoGrupo(){ return 'etapas-'+Date.now().toString(36)+'-'+(++_seqGrupo).toString(36)+Math.random().toString(36).slice(2,7); }
+// v194: cada tarefa tem id proprio. Antes a fila achava a tarefa so pelo
+// texto: o mesmo trabalho pedido 2x (v186) fazia concluir/falhar/cancelar/
+// refazer mexer na copia errada (ex.: fechar a etapa parada do outro grupo),
+// e tarefa cancelada enquanto rodava ainda entregava resultado no fim.
+// Com id, cada copia e uma tarefa; id que sumiu = cancelada, nao entrega.
+let _seqTarefa=0;
+function novoIdTarefa(){ return 't-'+Date.now().toString(36)+'-'+(++_seqTarefa).toString(36)+Math.random().toString(36).slice(2,7); }
+function idTarefaOk(v){ const s=String(v||''); return /^[a-z0-9-]{6,60}$/i.test(s)?s:''; }
+function acharTarefa(d,item,id){ const i=idTarefaOk(id);
+  if(i)return d.pending.find(x=>!x.done&&x.id===i)||null;
+  return d.pending.find(x=>!x.done&&x.item===item)||null; }
 function empurrarEtapas(d,lista,quandoOk,rotulo){
   const total=lista.length; const grupo=novoGrupo(); let criadas=0;
   // v186: dedupe era so pelo texto da etapa — pedir o mesmo trabalho de
@@ -73,7 +84,7 @@ function empurrarEtapas(d,lista,quandoOk,rotulo){
   // sem aquela etapa pra sempre. Grupo e unico (v185), entao cada pedido
   // entra completo; a fila roda uma copia por vez, na ordem.
   lista.forEach((texto,i)=>{ const item='Etapa '+(i+1)+'/'+total+(rotulo?' ('+rotulo+')':'')+': '+texto;
-      d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; });
+      d.pending.push({id:novoIdTarefa(),item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; });
   return criadas; }
 export function addPending(item,quando){ const d=load(); const it=String(item).slice(0,2000); limparLapideTarefa(d,it); /* v189: pedir de novo vale */ const k=it.toLowerCase().trim().replace(/\s+/g,' ');
   // v144: tarefa agendada pra hora marcada (uma vez). So aceita horario
@@ -84,11 +95,11 @@ export function addPending(item,quando){ const d=load(); const it=String(item).s
   if(_etapas){ empurrarEtapas(d,_etapas,quandoOk,''); save(d); return d; }
   // v111: mesma tarefa aberta nao entra duas vezes (retry/toque repetido)
   if(!d.pending.some(x=>!x.done&&String(x.item).toLowerCase().trim().replace(/\s+/g,' ')===k&&(x.quando||'')===quandoOk))
-    d.pending.push({item:it,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})});
+    d.pending.push({id:novoIdTarefa(),item:it,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})});
   save(d); return d; }
 // v111: erro nao vira loop infinito queimando cota — espera crescente e
 // depois de 3 tentativas para e avisa no resultado, sem apagar a tarefa.
-export function failTask(item,erro){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item);
+export function failTask(item,erro,id){ const d=load(); const p=acharTarefa(d,item,id); /* v194: cancelada enquanto rodava nao gera aviso */
   if(p){ p.tentativas=(p.tentativas||0)+1; p.ultimoErro=String(erro||'').slice(0,200);
     if(p.tentativas>=3){ p.done=true; p.status='erro'; p.doneAt=new Date().toISOString();
       if(!d.results)d.results=[];
@@ -100,7 +111,7 @@ export function failTask(item,erro){ const d=load(); const p=d.pending.find(x=>!
       const aviso=seguintes.length
         ?'⚠️ Parei o trabalho em etapas na etapa '+p.etapa+'/'+p.total+', Senhor Chefe: tentei 3 vezes e não consegui ('+p.ultimoErro+'). As '+seguintes.length+' etapa(s) seguinte(s) ficaram paradas sem rodar sem base — nada se perdeu. Fala “minhas tarefas” e “refaz tarefa N” numa etapa parada que eu retomo da etapa que falhou.'
         :'⚠️ Tentei 3 vezes e não consegui terminar agora, Senhor Chefe ('+p.ultimoErro+'). Fala “trabalha nisso: '+item+'” de novo mais tarde que eu retomo.';
-      d.results.push({item,result:aviso,at:new Date().toISOString(),erro:true,...(p.grupo?{grupo:p.grupo,etapa:p.etapa,total:p.total}:{})}); /* v193: grupo no aviso */
+      d.results.push({item,result:aviso,at:new Date().toISOString(),erro:true,...(p.id?{id:p.id}:{}),...(p.grupo?{grupo:p.grupo,etapa:p.etapa,total:p.total}:{})}); /* v193: grupo no aviso; v194: id */
     } else { p.status='aguardando'; p.proximaTentativa=new Date(Date.now()+p.tentativas*5*60000).toISOString(); } }
   save(d); return d; }
 // v111: aparelho guarda copia da fila+resultados e restaura o servidor se o
@@ -114,8 +125,9 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
   const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
   let added=0;
   for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
-    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...((bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40)}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem */
-    const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo))); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo
+    if(!d.results.some(x=>k(x.item)===k(item)&&String(x.result||'').slice(0,120)===result.slice(0,120))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...(idTarefaOk((bruto||{}).id)?{id:idTarefaOk(bruto.id)}:{}),...((bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40)}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem; v194: id */
+    const _rid=idTarefaOk((bruto||{}).id);
+    const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo))); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
     if(!(bruto||{}).grupo&&d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue; // v186: etapa de grupo novo entra mesmo com resultado igual antigo
     const q=Date.parse((bruto||{}).quando||'');
@@ -130,8 +142,9 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     const _proxMs=Date.parse((bruto||{}).proximaTentativa||'');
     const _prox=(Number.isFinite(_proxMs)&&_proxMs>Date.now()&&_proxMs<Date.now()+3600000)?new Date(_proxMs).toISOString():'';
     const _status=_st==='parada'?'parada':(_st==='aguardando'&&_prox?'aguardando':(quandoOk?'agendada':'pendente'));
-    const _existe=d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)));
-    if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; }
+    const _bid=idTarefaOk((bruto||{}).id);
+    const _existe=(_bid?d.pending.find(x=>!x.done&&x.id===_bid&&k(x.item)===k(item)):null) /* v194: id igual com texto diferente e copia quebrada, entra como tarefa nova */||d.pending.find(x=>!x.done&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40)));
+    if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; const _idNovo=(_bid&&!d.pending.some(x=>x.id===_bid))?_bid:novoIdTarefa(); d.pending.push({id:_idNovo,item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } /* v194: id da copia do aparelho sobrevive; id repetido de outra tarefa ganha id novo */
     else { if(_status==='parada'&&_existe.status!=='fazendo')_existe.status='parada';
       if(_status==='aguardando'&&_existe.status==='pendente'){ _existe.status='aguardando'; _existe.proximaTentativa=_prox; }
       if(_tent>(_existe.tentativas||0))_existe.tentativas=_tent; } }
@@ -147,9 +160,9 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
       const _pref='etapa '+(x.etapa-1)+'/'+x.total;
       const _res=d.results.find(r=>r.grupo===x.grupo&&k(r.item).startsWith(_pref));
       if(!_res)continue;
-      if(_res.erro){ d.pending.push({item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'erro',tentativas:3,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
+      if(_res.erro){ d.pending.push({id:novoIdTarefa(),item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'erro',tentativas:3,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
         d.pending.filter(y=>y.grupo===x.grupo&&!y.done&&y.etapa>x.etapa-1).forEach(y=>{y.status='parada';}); }
-      else d.pending.push({item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'concluida',tentativas:0,result:_res.result,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
+      else d.pending.push({id:novoIdTarefa(),item:_res.item,at:_res.at||new Date().toISOString(),done:true,status:'concluida',tentativas:0,result:_res.result,grupo:x.grupo,etapa:x.etapa-1,total:x.total,doneAt:_res.at||new Date().toISOString()});
       _mexeu=true; }
     if(!_mexeu)break; }
   if(d.results.length>60)d.results=d.results.slice(-60);
@@ -157,18 +170,18 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
 // v141: marca a tarefa que esta sendo feita agora (status visivel na fila)
-export function iniciarTarefa(item){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item);
+export function iniciarTarefa(item,id){ const d=load(); const p=acharTarefa(d,item,id); /* v194 */
   if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
   save(d); return d; }
 // v142: cancelar tarefa aberta e refazer tarefa que falhou/espera.
 // Cancelar remove da fila (nao apaga resultado ja pronto); refazer zera
 // tentativas e a espera, pra fila tentar na hora de novo.
-export function cancelTask(item){ const d=load(); const antes=d.pending.length;
+export function cancelTask(item,id){ const d=load(); const antes=d.pending.length; /* v194: cancela a copia que ele escolheu na lista, nao a primeira com o mesmo texto */
   // v180: cancelar uma etapa cancela tambem as seguintes abertas do grupo.
   // Antes so ela saia e as seguintes ficavam abertas pra sempre sem rodar
   // (a fila exige a anterior concluida com resultado) e nem "refaz" nelas
   // destravava. Etapas anteriores ja concluidas e resultados ficam.
-  const alvo=d.pending.find(x=>!x.done&&x.item===item);
+  const alvo=acharTarefa(d,item,id);
   const canceladas=[];
   // v186: sai so o alvo (primeira copia aberta) e as seguintes do grupo
   // dele — antes x.item===item apagava tambem a copia igual de outro
@@ -178,11 +191,11 @@ export function cancelTask(item){ const d=load(); const antes=d.pending.length;
     if(sai)canceladas.push(x.item); return !sai; });
   canceladas.forEach(it=>registrarLapide(d,'tarefasCanceladas',chaveFato(it),{grupo:(alvo&&alvo.grupo)||''})); // v189
   save(d); return {removed:antes-d.pending.length,canceladas,grupo:(alvo&&alvo.grupo)||null,tasks:d.pending.filter(x=>!x.done)}; }
-export function retryTask(item){ const d=load(); limparLapideTarefa(d,item); /* v189: refazer vale */ const p=d.pending.find(x=>!x.done&&x.item===item)||d.pending.find(x=>x.item===item); // v186: copia aberta primeiro
+export function retryTask(item,id){ const d=load(); limparLapideTarefa(d,item); /* v189: refazer vale */ const _rid=idTarefaOk(id); const p=(_rid?d.pending.find(x=>x.id===_rid):null)||d.pending.find(x=>!x.done&&x.item===item)||d.pending.find(x=>x.item===item); // v186: copia aberta primeiro; v194: pelo id quando tem
   if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
     d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;});
   } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
-  else d.pending.push({item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
+  else d.pending.push({id:novoIdTarefa(),item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
   save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
 // v161: trabalho em etapas encadeadas. Cada etapa entra na fila na ordem,
 // com grupo/etapa/total; a fila so roda a etapa seguinte depois que a
@@ -198,12 +211,14 @@ export function addPendingEtapas(etapas,quando){
   lista.forEach((texto,i)=>{
     const item='Etapa '+(i+1)+'/'+total+': '+texto;
     // v186: sem dedupe pelo texto (ver empurrarEtapas) — copia nova completa
-    d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})});
+    d.pending.push({id:novoIdTarefa(),item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})});
     criadas.push(item);
   });
   save(d); return {grupo,total,criadas,quando:quandoOk||null,tasks:d.pending.filter(p=>!p.done)};
 }
-export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&(x.grupo||'')===((p&&p.grupo)||'')&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString(),...(p&&p.grupo?{grupo:p.grupo}:{})}); if(p&&p.grupo&&p.etapa===p.total){
+export function completeTask(item,result,id){ const d=load(); const p=acharTarefa(d,item,id);
+  if(idTarefaOk(id)&&!p)return {cancelada:true}; /* v194: ele cancelou enquanto rodava — nao entrega resultado nem fecha a copia igual de outro trabalho */
+  if(p){if(!p.id)p.id=novoIdTarefa(); p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&(x.grupo||'')===((p&&p.grupo)||'')&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString(),...(p&&p.id?{id:p.id}:{}),...(p&&p.grupo?{grupo:p.grupo}:{})}); if(p&&p.grupo&&p.etapa===p.total){
     const doGrupo=d.pending.filter(x=>x.grupo===p.grupo).sort((a,b)=>a.etapa-b.etapa);
     if(doGrupo.every(x=>x.done&&x.result)){
       const junto='Trabalho em etapas pronto ('+p.total+'/'+p.total+'), Senhor Chefe:'+doGrupo.map(x=>'\n\n✅ '+x.item+'\n'+String(x.result).slice(0,1500)).join('');
@@ -261,7 +276,7 @@ export function syncRoutines(routines,apagadas){ const d=load(); if(!d.routines)
     d.routines=d.routines.filter(r=>chaveRotina(r)!==chave); } /* v189: apagada offline sai */ const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,1200); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const dia=diaSemanaOk((bruto||{}).diaSemana); const dm=diaMesOk((bruto||{}).diaMes); const k=chaveRotina({hora,item,diaSemana:dia,diaMes:dm}); if(lapideRotina(d,k))continue; if(!vistos.has(k)){ vistos.add(k); const _dec=decisaoPausa(bruto||{}); d.routines.push({hora,item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),...(_dec.pausada?{pausada:true,...(_dec.em?{pausadaEm:_dec.em}:{})}:(_dec.em?{retomadaEm:_dec.em}:{})),ultimaExecucao:ultimaExecucaoOk((bruto||{}).ultimaExecucao),at:new Date().toISOString()}); added++; } else { const ex=d.routines.find(r=>chaveRotina(r)===k); if(ex){ aplicarDecisaoPausa(ex,bruto||{}); const ue=ultimaExecucaoOk((bruto||{}).ultimaExecucao); if(ue>ultimaExecucaoOk(ex.ultimaExecucao))ex.ultimaExecucao=ue; } } /* v190: copia antiga nao despausa */ /* v187: data mais nova vence, rotina de hoje nao repete */ } save(d); return {added,routines:d.routines,apagadas:(d.rotinasApagadas||[]).map(e=>({chave:e.chave,at:e.at}))}; }
 export function checkRoutines(hoje,horaAtual,diaSemanaAtual,diaMesAtual,ultimoDiaMes){ const d=load(); const disparadas=[]; const nomes=['domingo','segunda','terca','quarta','quinta','sexta','sabado']; for(const r of (d.routines||[])){ if(r.pausada||lapideRotina(d,chaveRotina(r),r.at))continue; /* v189 */ const dia=diaSemanaOk(r.diaSemana); const dm=diaMesOk(r.diaMes); if(dm!==null){ const alvo=Math.min(dm,ultimoDiaMes||31); if(diaMesAtual!==alvo)continue; } else if(dia!==null&&dia!==diaSemanaAtual)continue; if(r.ultimaExecucao!==hoje && horaAtual>=r.hora){ r.ultimaExecucao=hoje; const rotulo='rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora)); const _et=etapasDoTexto(r.item);
       if(_et){ empurrarEtapas(d,_et,'',rotulo); }
-      else d.pending.push({item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente'});
+      else d.pending.push({id:novoIdTarefa(),item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
       disparadas.push({hora:r.hora,item:r.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia}))}); } } if(disparadas.length)save(d); return disparadas; }
 
 // ===== v128: memoria permanente no servidor (banco externo gratuito) =====
@@ -333,8 +348,9 @@ function juntarMemoria(local,remota){
   d.pending=d.pending.filter(x=>x.done||!lapideTarefa(d,x.item,x.grupo||'',x.at));
   for(const p of (remota.pending||[])){
     if(!p||!p.item||lapideTarefa(d,p.item,p.grupo||'',p.at))continue;
-    const ex=d.pending.find(x=>k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde
-    if(!ex)d.pending.push(p);
+    const _pid=idTarefaOk(p.id);
+    const ex=(_pid?d.pending.find(x=>x.id===_pid):null)||d.pending.find(x=>k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde; v194: pelo id quando tem
+    if(!ex){ if(!_pid||d.pending.some(x=>x.id===_pid))p.id=novoIdTarefa(); d.pending.push(p); }
     else if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
   }
   for(const r of (remota.results||[])){
