@@ -8,11 +8,11 @@
   },
   "name": "projeto-gemini",
   "scripts": {
-    "build": "node --check index.js && node --check memory.js && echo build ok: servidor e memoria com sintaxe valida",
+    "build": "node --check index.js && node --check memory.js && node --check backend.js && echo build ok",
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "test": "node --check index.js && node --check memory.js && node testes.mjs && node testes-memoria-remota.mjs"
+    "test": "node --check index.js && node --check memory.js && node --check backend.js && node testes.mjs && node testes-memoria-remota.mjs && node testes-backend.mjs"
   },
   "type": "module",
-  "version": "1.0.206"
+  "version": "1.0.207"
 }

@@ -1,16 +1,21 @@
 import fs from 'fs';
+import { OWNER_ID, redactSecrets, sanitizePromptText, sanitizeSessionId } from './backend.js';
 const FILE = process.env.JARVES_MEMORY_FILE || new URL('./memory.json', import.meta.url).pathname;
-// v98 (Manus revisado): gravacao atomica (tmp + rename) pra nunca corromper a
+// v98: gravacao atomica (tmp + rename) pra nunca corromper a
 // memoria se o servidor cair no meio; backup .bak validado antes de trocar;
 // leitura cai pro backup se o principal estiver quebrado. Escrita sincrona =
 // fila natural (uma gravacao por vez, sem sobrescrever a outra).
 function _lerValido(caminho){ try{ const d=JSON.parse(fs.readFileSync(caminho,'utf8')); return (d&&typeof d==='object'&&Array.isArray(d.facts))?d:null; }catch(e){ return null; } }
+const CACHE_TTL_MS=Math.min(60000,Math.max(0,Number(process.env.JARVES_MEMORY_CACHE_TTL_MS)||2000));
+let _cache=null,_cacheAte=0;
 function load(){
+  if(_cache&&Date.now()<_cacheAte)return structuredClone(_cache);
   let d = fs.existsSync(FILE) ? _lerValido(FILE) : null;
   if(!d && fs.existsSync(FILE+'.bak')) d = _lerValido(FILE+'.bak');
-  if(!d){ d={facts:[],pending:[],logs:[],versaoMemoria:0}; save(d); return d; }
+  if(!d){ d={facts:[],pending:[],logs:[],versaoMemoria:0}; save(d); return structuredClone(d); }
   if(!Array.isArray(d.pending))d.pending=[]; if(!Array.isArray(d.logs))d.logs=[];
-  return d;
+  _cache=structuredClone(d); _cacheAte=Date.now()+CACHE_TTL_MS;
+  return structuredClone(d);
 }
 function save(d){
   d.versaoMemoria=(d.versaoMemoria||0)+1;
@@ -20,6 +25,7 @@ function save(d){
     if(fs.existsSync(FILE)&&_lerValido(FILE)) fs.copyFileSync(FILE, FILE+'.bak');
     fs.renameSync(tmp, FILE);
   } else { try{fs.unlinkSync(tmp);}catch(e){} }
+  _cache=structuredClone(d); _cacheAte=Date.now()+CACHE_TTL_MS;
   agendarEnvioRemoto(d);
 }
 export function getMemory(){ return load(); }
@@ -62,7 +68,7 @@ function limparLapideTarefa(d,item){ const k=chaveFato(item);
   // v195: pedir de novo limpa so lapide antiga (sem id); a com id continua
   // barrando a copia cancelada, sem barrar o pedido novo (id novo).
   if(Array.isArray(d.tarefasCanceladas))d.tarefasCanceladas=d.tarefasCanceladas.filter(e=>!(e&&e.chave===k&&!e.id)); }
-export function addFact(fact){ const d=load(); const k=chaveFato(fact); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
+export function addFact(fact,scope={}){ const d=load(); const limpo=sanitizePromptText(fact,500).trim(); const k=chaveFato(limpo); const sessionId=sanitizeSessionId(scope.sessionId); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(limpo&&!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k&&(f.sessionId||'principal')===sessionId)) d.facts.push({fact:limpo,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); save(d); return d; }
 export function forgetFact(fact){ const d=load(); const k=chaveFato(fact); const antes=d.facts.length;
   const removidos=d.facts.filter(f=>chaveFato(f.fact).includes(k));
   d.facts=d.facts.filter(f=>!chaveFato(f.fact).includes(k));
@@ -234,8 +240,8 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
       return !(Number.isFinite(_xat)&&Number.isFinite(_rat)&&_xat>_rat); }); });
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
-export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
-export function summary(){ const d=load(); return `Fatos: ${d.facts.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
+export function addLog(log){ const d=load(); d.logs.push({log:redactSecrets(log).slice(0,1000),at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
+export function summary(scope={}){ const d=load(); const sessionId=sanitizeSessionId(scope.sessionId); const fatos=d.facts.filter(f=>(!f.ownerId||f.ownerId===OWNER_ID)&&(!f.sessionId||f.sessionId==='principal'||f.sessionId===sessionId)); return `Criador e dono: Arthur Correia Pereira, o Senhor Chefe.\nFatos: ${fatos.map(f=>f.fact).join('; ')||'nenhum'}\nPendências: ${d.pending.filter(p=>!p.done).map(p=>p.item).join('; ')||'nenhuma'}`; }
 // v141: marca a tarefa que esta sendo feita agora (status visivel na fila)
 export function iniciarTarefa(item,id){ const d=load(); const p=acharTarefa(d,item,id); /* v194 */
   if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
@@ -306,11 +312,11 @@ export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={
     escopos:String(info.escopos||'').slice(0,500),tokenCifrado:String(info.tokenCifrado||''),
     conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
 export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
-export function syncFacts(facts,esquecidos){ const d=load(); const chave=chaveFato;
+export function syncFacts(facts,esquecidos,scope={}){ const sessionId=sanitizeSessionId(scope.sessionId); const d=load(); const chave=chaveFato;
   for(const alvo of (esquecidos||[]).slice(0,200)){ const k=chave(alvo).slice(0,500); if(k.length>=3){ registrarEsquecido(d,k); d.facts=d.facts.filter(f=>!chave(f.fact).includes(k)); } } // v188: esquecimento feito offline chega no servidor
   const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0;
-  for(const bruto of (facts||[]).slice(0,200)){ const fact=String(bruto||'').trim().slice(0,500); const k=chave(fact);
-    if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,at:new Date().toISOString()}); added++; } }
+  for(const bruto of (facts||[]).slice(0,200)){ const fact=sanitizePromptText(bruto,500).trim(); const k=chave(fact);
+    if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); added++; } }
   save(d); return {added,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 
 // Rotinas automaticas (v92): todo dia no horario, viram tarefa em segundo plano
@@ -349,6 +355,11 @@ export function checkRoutines(hoje,horaAtual,diaSemanaAtual,diaMesAtual,ultimoDi
       else d.pending.push({id:novoIdTarefa(),item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
       disparadas.push({hora:r.hora,item:r.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia}))}); } } if(disparadas.length)save(d); return disparadas; }
 
+// v207: registros de idempotencia sobrevivem a restart/cold start no
+// arquivo local e, quando configurado, no banco externo gratuito.
+export function getIdempotencyRecord(key){ const d=load(); const now=Date.now(); return (d.idempotency||[]).find(r=>r&&r.key===key&&Date.parse(r.expiresAt||'')>now)||null; }
+export function putIdempotencyRecord(record){ const d=load(); const now=Date.now(); d.idempotency=(d.idempotency||[]).filter(r=>r&&r.key!==record.key&&Date.parse(r.expiresAt||'')>now); d.idempotency.push(record); if(d.idempotency.length>200)d.idempotency=d.idempotency.slice(-200); save(d); return record; }
+
 // ===== v128: memoria permanente no servidor (banco externo gratuito) =====
 // O Render gratis apaga o disco ao reiniciar. Com JARVES_DB_URL +
 // JARVES_DB_TOKEN no Render (banco Redis REST gratuito, ex.: Upstash),
@@ -362,8 +373,10 @@ let _dbUltimoEnvio='',_dbUltimaLeitura='',_dbUltimoErro='',_dbTimer=null,_dbEnvi
 let _dbPendente=null,_dbTentativas=0,_dbProximaTentativa='';
 function bancoConfigurado(){ return !!(DB_URL&&DB_TOKEN); }
 export function bancoRemotoStatus(){
-  return {configurado:bancoConfigurado(),ultimoEnvio:_dbUltimoEnvio||null,
-    ultimaLeitura:_dbUltimaLeitura||null,ultimoErro:_dbUltimoErro||null,
+  return {configurado:bancoConfigurado(),modo:bancoConfigurado()?'externo-gratuito':'local-degradado',
+    degradado:!bancoConfigurado()||!!_dbUltimoErro,cacheTtlMs:CACHE_TTL_MS,
+    ultimoEnvio:_dbUltimoEnvio||null,
+    ultimaLeitura:_dbUltimaLeitura||null,ultimoErro:_dbUltimoErro?redactSecrets(_dbUltimoErro):null,
     pendente:!!_dbPendente||_dbEnviando,tentativas:_dbTentativas,
     proximaTentativa:_dbProximaTentativa||null};
 }
@@ -442,6 +455,11 @@ function juntarMemoria(local,remota){
   const cgR=remota.contas&&remota.contas.google, cgL=d.contas&&d.contas.google;
   if(cgR&&(!cgL||String(cgR.conectadoEm||'')>String(cgL.conectadoEm||''))){
     if(!d.contas)d.contas={}; d.contas.google=cgR; }
+  if(Array.isArray(remota.idempotency)){
+    const porChave=new Map((d.idempotency||[]).map(r=>[r.key,r]));
+    for(const r of remota.idempotency){ if(r&&r.key&&Date.parse(r.expiresAt||'')>Date.now()){ const ex=porChave.get(r.key); if(!ex||String(r.createdAt||'')>String(ex.createdAt||''))porChave.set(r.key,r); } }
+    d.idempotency=[...porChave.values()].slice(-200);
+  }
   // v140: campo novo que so existe no banco nao some no merge (casa, contas,
   // preferencias futuras). Campo local existente nunca e sobrescrito as cegas.
   for(const chave of Object.keys(remota)){

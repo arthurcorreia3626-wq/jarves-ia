@@ -1,7 +1,8 @@
 import 'dotenv/config';
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
-import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas } from './memory.js';
+import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas, getIdempotencyRecord, putIdempotencyRecord } from './memory.js';
+import { createIdempotencyMiddleware, envInt, financialGuard, googleConfirmationGuard, memoryScope, runGeminiThenGroq, safeErrorMessage, sanitizePromptText } from './backend.js';
 import { startScheduler } from './scheduler.js';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -9,9 +10,9 @@ import { HOLO_ASSETS } from './holo-assets.js';
 import { HOLO_OBJ } from './holo-obj-assets.js';
 import { APK_BASE64, APK_VERSAO } from './apk-assets.js';
 const app = express();
-const VERSAO_JARVES='v206'; // v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
+const VERSAO_JARVES='v207'; // v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
 const VERSAO_APK_ATUAL='v176';
-// ===== v98 seguranca/estabilidade (proposta do Manus revisada, em etapas) =====
+// ===== v98 seguranca/estabilidade =====
 // Headers basicos, limite de tamanho, rate limit por IP, bloqueio de POST de
 // outra origem (CSRF) e token opcional: se JARVES_TOKEN existir no Render,
 // rotas de memoria/tarefas/rotinas exigem o header x-jarves-token. Sem a
@@ -22,6 +23,18 @@ app.use((req,res,next)=>{
   next();
 });
 app.use(express.json({limit:'4mb'}));
+// v207 guardrails antes de qualquer rota mutavel. Token (se ligado) vem
+// antes do replay idempotente; confirmacao Google e bloqueio financeiro
+// valem mesmo chamando a API direto, sem passar pela pagina.
+app.use((req,res,next)=>{
+  const token=process.env.JARVES_TOKEN;
+  const protegida=/^\/(memory|task|tasks|routine|routines|results|google)\b/.test(req.path);
+  if(token&&protegida&&req.headers['x-jarves-token']!==token)return res.status(401).json({error:'token da Jarves obrigatorio nesta rota'});
+  next();
+});
+app.use(financialGuard);
+app.use(googleConfirmationGuard);
+app.use(createIdempotencyMiddleware({getRecord:getIdempotencyRecord,putRecord:putIdempotencyRecord}));
 const _limites=new Map();
 function limiteRequisicoes(maxPorMinuto){
   return (req,res,next)=>{
@@ -6396,13 +6409,14 @@ document.getElementById('bolha').onclick=function(){if(!escutaLigada){iniciarEsc
 document.getElementById('tela').onclick=async()=>{try{const stream=await navigator.mediaDevices.getDisplayMedia({video:true});const v=document.createElement('video');v.srcObject=stream;await v.play();await new Promise(r=>setTimeout(r,600));const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());estadoAudio('pensando');const img=c.toDataURL('image/jpeg',0.8).split(',')[1];const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Lê esta tela do celular do Senhor Chefe em tempo real: diz o que está aparecendo e o que ele pode fazer agora, curto e direto em pt-BR.',imageBase64:img,mimeType:'image/jpeg'})});const j=await r.json();add(j.reply||j.error||'Não consegui ler.','ia');falar(j.reply||'')}catch(e){add('Sem permissão pra ler a tela aqui, Senhor Chefe. No app Android isso fica direto.','ia')}};
 document.getElementById('foto').onclick=()=>document.getElementById('arq').click();document.getElementById('arq').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{estadoAudio('pensando');const img=String(rd.result).split(',')[1];const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Olha esta foto que o Senhor Chefe mandou e diz o que é, o que está escrito e o que ele pode fazer, curto e direto em pt-BR.',imageBase64:img,mimeType:f.type||'image/jpeg'})});const j=await r.json();add(j.reply||'Não consegui olhar a foto.','ia');falar(j.reply||'')};rd.readAsDataURL(f)};
 let p;addEventListener('appinstalled',()=>{try{localStorage.setItem('jarves-instalada','sim')}catch(e){}const b=document.getElementById('install');if(b)b.style.display='none'});addEventListener('beforeinstallprompt',e=>{e.preventDefault();p=e;document.getElementById('install').style.display='block'});document.getElementById('install').onclick=()=>p&&p.prompt();if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js?v='+VERSAO_JARVES,{updateViaCache:'none'}).then(function(r){try{r.update()}catch(e){}});</script></body></html>`));
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-app.get('/health', (req,res)=>res.json({ok:true,versao:VERSAO_JARVES,criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',ias:{gemini:true,groq:groqAtiva(),manus:'desativado'}}));
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, ...(process.env.GEMINI_API_BASE_URL?{httpOptions:{baseUrl:process.env.GEMINI_API_BASE_URL}}:{}) });
+const GEMINI_MODELO=process.env.GEMINI_MODEL||'gemini-3.5-flash-lite';
+app.get('/health', (req,res)=>{ const banco=bancoRemotoStatus(); res.json({ok:true,versao:VERSAO_JARVES,criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',uptime_s:Math.round(process.uptime()),ias:{gemini:!!process.env.GEMINI_API_KEY,groq:groqAtiva()},providers:{gemini:{configured:!!process.env.GEMINI_API_KEY,model:GEMINI_MODELO},groq:{configured:groqAtiva(),model:GROQ_MODELO}},persistence:{configured:banco.configurado,mode:banco.modo,degraded:banco.degradado,cache_ttl_ms:banco.cacheTtlMs,last_read:banco.ultimaLeitura,last_write:banco.ultimoEnvio,last_error:banco.ultimoErro}}); });
 
 app.get('/auditoria', limiteRequisicoes(30), (req,res)=>res.json({versao:VERSAO_JARVES,etapa:'JARVES 3.0 etapa 1 - auditoria',aparelho:'Samsung Galaxy A07 4GB RAM',inventario:{servidor:'index.js (Node ESM, Express)',memoria:'memory.js + banco externo opcional',holograma:'holo-assets.js + holo-obj-assets.js + public/holo',android:'android/ (bolinha, ler tela, assistente, escuta, alarme, casa, seguranca)',apkReal:VERSAO_APK_ATUAL},checklist:{feito:['holograma fundo limpo so objeto move','resposta direta sem narrar tela','memoria/tarefas/rotinas','voz masculina servidor com fallback','casa Mibo/Home guiado com permissao','Google OAuth com aprovacao'],parcial:['memoria permanente externa aguarda valores no Render','Groq aguarda chave no Render','Google aguarda client no Render','APK v173 alinhado, aguarda instalacao/teste no A07'],pendente:['teste fisico A07 completo','cameras vinculadas de verdade']},regra:'nada removido; sem senha/chave no chat; aprovacao pra dinheiro/mensagem/conta/comando fisico'}));// Diagnostico honesto (v98): o que esta de pe, sem expor chave nem dado sensivel.
 app.get('/diagnostico', limiteRequisicoes(30), (req,res)=>{
   const m=getMemory();
-  res.json({versao:VERSAO_JARVES,servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:bancoRemotoStatus().configurado?('banco externo permanente ligado'+(bancoRemotoStatus().ultimoEnvio?' · ultimo envio '+bancoRemotoStatus().ultimoEnvio:' · aguardando primeiro envio')):'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura; banco permanente pronto na v128, falta JARVES_DB_URL/JARVES_DB_TOKEN no Render)',bancoRemoto:bancoRemotoStatus()},fila:filaStatus(),seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,requestId:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO,manus:'desativado'},contas:(contaGoogle()?('google conectado: '+contaGoogle().email):(googleConfigurado()?'google pronto pra conectar em /auth/google':'google aguardando GOOGLE_CLIENT_ID/SECRET no Render'))});
+  res.json({versao:VERSAO_JARVES,servidor:'no ar',memoria:{fatos:(m.facts||[]).length,tarefasPendentes:(m.pending||[]).filter(x=>!x.done).length,rotinas:(m.routines||[]).length,versaoMemoria:m.versaoMemoria||0,armazenamento:bancoRemotoStatus().configurado?('banco externo permanente ligado'+(bancoRemotoStatus().ultimoEnvio?' · ultimo envio '+bancoRemotoStatus().ultimoEnvio:' · aguardando primeiro envio')):'arquivo local com backup (Render gratis apaga ao reiniciar; copia no aparelho restaura; banco permanente pronto na v128, falta JARVES_DB_URL/JARVES_DB_TOKEN no Render)',bancoRemoto:bancoRemotoStatus()},fila:filaStatus(),seguranca:{rateLimit:true,mesmaOrigem:true,tokenAtivo:!!process.env.JARVES_TOKEN,idempotenciaPersistente:true,bloqueioFinanceiro:true,confirmacaoGoogleServidor:true},ias:{gemini:'ativa',groq:groqAtiva()?'ativa':'pronta, falta GROQ_API_KEY no Render',groqModelo:GROQ_MODELO},contas:(contaGoogle()?('google conectado: '+contaGoogle().email):(googleConfigurado()?'google pronto pra conectar em /auth/google':'google aguardando GOOGLE_CLIENT_ID/SECRET no Render'))});
 });
 // Estrutura pronta pras contas (v98): lista o que pode conectar via OAuth
 // oficial quando o Senhor Chefe autorizar na tela do servico. Nenhuma senha
@@ -6810,7 +6824,7 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
       try{
         const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
           method:'POST',
-          headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY||''},
+          headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY||''}, signal:AbortSignal.timeout(20000),
           body: JSON.stringify({
             contents:[{role:'user', parts:[{text:'Fale em português brasileiro, voz masculina grave de mordomo educado, ritmo rápido e natural de conversa, sem pausas longas, sem arrastar as palavras. Diga exatamente isto: ' + texto}]}],
             generationConfig:{ responseModalities:['AUDIO'], speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Charon' } } } }
@@ -6836,18 +6850,9 @@ app.post('/voz', limiteRequisicoes(30), async (req,res)=>{
     res.status(502).json({error:'voz do servidor indisponivel agora', detalhe:String(ultimoErro&&ultimoErro.message||'').slice(0,200)});
   }catch(e){ res.status(500).json({error:'voz falhou',detalhe:String(e.message||e).slice(0,200)}); }
 });
-app.use((req,res,next)=>{
-  const id=req.method==='POST'&&req.body&&req.body.requestId;
-  if(!id||typeof id!=='string'||id.length>80)return next();
-  const chave=req.path+':'+id;
-  if(_reqVistos.has(chave))return res.json(_reqVistos.get(chave));
-  const orig=res.json.bind(res);
-  res.json=(obj)=>{if(res.statusCode<400){if(_reqVistos.size>=200)_reqVistos.delete(_reqVistos.keys().next().value);_reqVistos.set(chave,obj);}return orig(obj);};
-  next();
-});
 app.get('/memory', limiteRequisicoes(60), tokenOpcional, (req,res)=>res.json(getMemory()));
-app.post('/memory/fact', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(addFact(String(fact).slice(0,500))); });
-app.post('/memory/sync', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {facts,esquecidos}=req.body||{}; if(!Array.isArray(facts)) return res.status(400).json({error:'facts obrigatório'}); res.json(syncFacts(facts,Array.isArray(esquecidos)?esquecidos:[])); });
+app.post('/memory/fact', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(addFact(String(fact).slice(0,500),memoryScope(req.body,req.headers))); });
+app.post('/memory/sync', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {facts,esquecidos}=req.body||{}; if(!Array.isArray(facts)) return res.status(400).json({error:'facts obrigatório'}); res.json(syncFacts(facts,Array.isArray(esquecidos)?esquecidos:[],memoryScope(req.body,req.headers))); });
 app.post('/memory/forget', limiteRequisicoes(60), tokenOpcional, (req,res)=>{ const {fact}=req.body||{}; if(!fact) return res.status(400).json({error:'fact obrigatório'}); res.json(forgetFact(fact)); });
 app.post('/task', limiteRequisicoes(60), tokenOpcional,(req,res)=>{const {item,quando}=req.body||{};if(!item)return res.status(400).json({error:'item obrigatório'});const d=addPending(item,quando);setTimeout(()=>trabalharTarefas().catch(()=>{}),10);res.json(d);});
 app.get('/tasks', limiteRequisicoes(60), tokenOpcional,(req,res)=>res.json({tasks:getMemory().pending.filter(p=>!p.done),fila:filaStatus()}));
@@ -6925,7 +6930,7 @@ async function buscarNoticias(q){
   return itens;
 }
 async function gerarComPesquisa(textoPedido){
-  const modelos=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+  const modelos=[process.env.GEMINI_RESEARCH_MODEL||'gemini-3.8-flash',GEMINI_MODELO];
   let ultimoErro=null;
   for(const modelo of modelos){
     try{
@@ -6945,7 +6950,7 @@ async function gerarComPesquisa(textoPedido){
     if(itens.length){
       const lista=itens.map((it,i)=>(i+1)+'. '+it.titulo+(it.data?' ('+it.data+')':'')).join('\n');
       const r=await ai.models.generateContent({
-        model:'gemini-3.5-flash-lite',
+        model:GEMINI_MODELO,
         contents:[{role:'user',parts:[{text:'Senhor Chefe pediu pesquisa: '+textoPedido+'\n\nResultados reais de agora (Google News):\n'+lista+'\n\nResponde curto e direto em pt-BR usando SO esses resultados: o que achou e o proximo passo. Se os resultados nao responderem a pergunta, diz isso sem inventar.'}]}],
         config:{systemInstruction:TREINO_JARVES}
       });
@@ -6966,22 +6971,14 @@ function comFontes(texto,fontes){
 // 100/dia, 8 mil tokens/min e 200 mil/dia por modelo. Cerebras virou trial
 // com cartao, OpenRouter free so 50/dia, Cloudflare exige conta+token e cota
 // em Neurons. Chave SO no Render (GROQ_API_KEY), nunca no codigo/chat.
-// Sem chave ou com erro/cota: fallback automatico pro Gemini.
+// v207: reserva do Gemini em timeout/429/5xx; nunca principal.
 const GROQ_MODELO = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
 function groqAtiva(){ return !!process.env.GROQ_API_KEY; }
-function ehPerguntaRapida(texto){
-  const t=String(texto||'').trim();
-  if(/^groq\s*:/i.test(t)) return true;
-  if(!t || t.length>280) return false;
-  const n=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  if(/(pesquisa|pesquisar|noticia|hoje|agora|preco|promocao|fonte|codigo|programa|plano detalhado|passo a passo|analisa|analise|relatorio|texto longo|roteiro completo|explica detalhado|compara detalhado)/.test(n)) return false;
-  return true;
-}
 async function chamarGroq(texto,opts={}){
   if(!groqAtiva()) throw new Error('groq sem chave');
-  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),opts.timeoutMs||8000);
+  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),opts.timeoutMs||envInt('GROQ_TIMEOUT_MS',15000,1000,60000));
   try{
-    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+    const r=await fetch(process.env.GROQ_API_URL||'https://api.groq.com/openai/v1/chat/completions',{
       method:'POST', signal:ctrl.signal,
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+process.env.GROQ_API_KEY},
       body:JSON.stringify({model:GROQ_MODELO,temperature:0.4,max_tokens:opts.maxTokens||500,reasoning_effort:'low',
@@ -6995,31 +6992,38 @@ async function chamarGroq(texto,opts={}){
     return String(reply).trim();
   } finally { clearTimeout(timer); }
 }
-// ===== v171 JARVES 3.0 etapa 2: adapter de IA com fallback dos dois lados =====
+// ===== adapter de IA: Gemini principal, Groq reserva =====
 // Antes: Groq falhava e caia pro Gemini, mas Gemini falhando (cota/erro) o
 // chat dava 500 e a tarefa em segundo plano so tentava de novo depois.
 // Agora chat (sem foto) e tarefa usam este adapter: Gemini primeiro; se
 // falhar e a Groq estiver ligada, ela responde e o trabalho nao para.
 let _ultimaIa={ia:null,quando:null,fallback:false};
 async function textoComFallback(prompt,opts={}){
-  try{
-    const r=await comLimite(ai.models.generateContent({model:'gemini-3.5-flash-lite',contents:[{role:'user',parts:[{text:prompt}]}],config:{systemInstruction:TREINO_JARVES}}),opts.timeoutMs||90000);
-    if(!r||!r.text) throw new Error('gemini resposta vazia');
-    _ultimaIa={ia:'gemini',quando:new Date().toISOString(),fallback:false};
-    return {texto:r.text,ia:'gemini',fallback:false};
-  }catch(eGemini){
-    if(!groqAtiva()) throw eGemini;
-    addLog('gemini caiu pra groq: '+eGemini.message);
-    const texto=await chamarGroq(prompt,{bruto:true,timeoutMs:opts.timeoutGroqMs||30000,maxTokens:opts.maxTokens||1200});
-    _ultimaIa={ia:'groq',quando:new Date().toISOString(),fallback:true};
-    return {texto,ia:'groq',fallback:true};
-  }
+  const geminiTimeout=opts.timeoutMs||envInt('GEMINI_TIMEOUT_MS',25000,1000,60000);
+  const resultado=await runGeminiThenGroq({
+    groqEnabled:groqAtiva(),
+    gemini:async()=>{
+      const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),geminiTimeout);
+      try{
+        const r=await ai.models.generateContent({model:GEMINI_MODELO,contents:[{role:'user',parts:[{text:prompt}]}],config:{systemInstruction:TREINO_JARVES,abortSignal:ctrl.signal}});
+        return r&&r.text;
+      }finally{ clearTimeout(timer); }
+    },
+    groq:async erro=>{
+      addLog('gemini caiu pra groq: '+safeErrorMessage(erro));
+      return chamarGroq(prompt,{bruto:true,timeoutMs:opts.timeoutGroqMs||envInt('GROQ_TIMEOUT_MS',15000,1000,60000),maxTokens:opts.maxTokens||1200});
+    },
+  });
+  _ultimaIa={ia:resultado.provider,quando:new Date().toISOString(),fallback:resultado.fallback_used,latency_ms:resultado.latency_ms};
+  return resultado;
 }
-app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:VERSAO_JARVES,gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',manus:'desativado por ordem do Senhor Chefe (29/12), sem integracao ativa',adapters:{ordem:['gemini','groq'],fallback:'dos dois lados: groq->gemini na pergunta curta e gemini->groq no chat e na tarefa em segundo plano',ultimaResposta:_ultimaIa},regra:'pergunta curta vai pra Groq se ligada; erro/cota/sem chave cai pro Gemini sozinha; Gemini falhando cai pra Groq; chave so no Render'}));
+app.get('/ias', limiteRequisicoes(30), (req,res)=>res.json({versao:VERSAO_JARVES,gemini:'ativa (cerebro principal: pesquisa, foto, voz, complexo)',groqAtiva:groqAtiva(),groqModelo:GROQ_MODELO,groqLimiteFree:'10 pedidos/min, 100/dia, 8 mil tokens/min, 200 mil/dia (conferido 2026-12-28)',adapters:{ordem:['gemini','groq'],fallback:'gemini->groq em timeout, HTTP 429 ou 5xx no chat e na tarefa em segundo plano',ultimaResposta:_ultimaIa},regra:'Gemini principal; timeout/429/5xx cai pra Groq se ligada; chaves so no Render'}));
 app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
+  const inicio=Date.now();
   try{
     const body = req.body||{};
-    const text = String(body.text || body.message || body.mensagem || '').slice(0,4000);
+    const scope=memoryScope(body,req.headers);
+    const text = sanitizePromptText(body.text || body.message || body.mensagem || '',4000);
     const {imageBase64, mimeType} = body;
     if(!text && !imageBase64) return res.status(400).json({error:'manda um texto, Senhor Chefe'});
     if(imageBase64){
@@ -7027,35 +7031,31 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
       if(String(imageBase64).length>3000000) return res.status(413).json({error:'foto grande demais, Senhor Chefe (passou de ~2MB). Manda uma menor que eu olho.'});
     }
     const dono = !imageBase64 && respostaDono(text);
-    if(dono){ addLog(`chat dono: ${text}`); return res.json({reply:dono}); }
+    if(dono){ addLog(`chat dono: ${text}`); return res.json({reply:dono,ia:'local',provider:'local',fallback_used:false,latency_ms:Date.now()-inicio}); }
     if(!imageBase64 && (body.pesquisar===true || querPesquisa(text))){
       try{
-        const pesq = await comLimite(gerarComPesquisa(text),90000); // v184: pesquisa no chat nao pendura pra sempre; estourou, cai pra resposta sem fontes
-        return res.json({reply:comFontes(pesq.texto,pesq.fontes), fontes:pesq.fontes, pesquisa:true});
-      }catch(e){ addLog('pesquisa caiu pro normal: '+e.message); body._semFontes=true; }
+        const pesq = await comLimite(gerarComPesquisa(text),envInt('GEMINI_RESEARCH_TIMEOUT_MS',35000,5000,90000));
+        return res.json({reply:comFontes(pesq.texto,pesq.fontes), fontes:pesq.fontes, pesquisa:true, ia:'gemini', provider:'gemini', fallback_used:false, latency_ms:Date.now()-inicio});
+      }catch(e){ addLog('pesquisa caiu pro normal: '+safeErrorMessage(e)); body._semFontes=true; }
     }
-    if(!imageBase64 && groqAtiva() && ehPerguntaRapida(text)){
-      try{
-        const reply = await chamarGroq(text);
-        addLog(`chat groq: ${text} -> ${reply.slice(0,120)}`);
-        return res.json({reply, ia:'groq'});
-      }catch(e){ addLog('groq caiu pro gemini: '+e.message); }
-    }
-    let textoIa, iaUsada='gemini';
+    let textoIa, meta;
     if(imageBase64){
-      const parts = [{text: `Memória:\n${summary()}\n\nSenhor Chefe: ${text||'[imagem]'}`},{inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}}];
-      const r = await comLimite(ai.models.generateContent({ model:'gemini-3.5-flash-lite', contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES} }),60000); // v184: foto com limite; estourou, erro claro em vez de travar
-      textoIa=r.text;
+      const parts = [{text: `Memória:\n${summary(scope)}\n\nSenhor Chefe: ${text||'[imagem]'}`},{inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}}];
+      const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),envInt('GEMINI_TIMEOUT_MS',25000,1000,60000));
+      try{
+        const r = await ai.models.generateContent({ model:GEMINI_MODELO, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,abortSignal:ctrl.signal} });
+        textoIa=r.text;
+      }finally{ clearTimeout(timer); }
+      meta={provider:'gemini',fallback_used:false,latency_ms:Date.now()-inicio};
     }else{
-      const r = await textoComFallback(`Memória:\n${summary()}\n\nSenhor Chefe: ${text}`);
-      textoIa=r.texto; iaUsada=r.ia;
+      const r = await textoComFallback(`Memória:\n${summary(scope)}\n\nSenhor Chefe: ${text}`);
+      textoIa=r.texto; meta=r;
     }
     const reply = (body._semFontes?'⚠️ Não consegui pesquisar com fontes agora, Senhor Chefe (cota grátis da busca). Resposta sem fontes:\n\n':'') + textoIa;
-    addLog(`chat ${iaUsada}: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
-    res.json({reply,ia:iaUsada});
-  }catch(e){ res.status(500).json({error:e.message}); }
+    addLog(`chat ${meta.provider}: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
+    res.json({reply,ia:meta.provider,provider:meta.provider,fallback_used:meta.fallback_used,latency_ms:meta.latency_ms});
+  }catch(e){ res.status(500).json({error:safeErrorMessage(e),provider:null,fallback_used:false,latency_ms:Date.now()-inicio}); }
 });
-
 // ===== v141: fila que trabalha de verdade, sem travar =====
 // Antes: 1 tarefa por minuto e, se o Gemini pendurasse, a trava ficava
 // ligada pra sempre e nenhuma tarefa andava. Agora: comeca na hora que a
@@ -7076,11 +7076,11 @@ async function fazerUmaTarefa(item,id){
     const antes=_mem.pending.filter(x=>x.grupo===_eu.grupo&&x.etapa<_eu.etapa&&x.done&&x.result).sort((a,b)=>a.etapa-b.etapa);
     if(antes.length)_contexto='\n\nResultados das etapas anteriores deste trabalho (usa como base, nao repete):'+antes.map(x=>'\n['+x.item+']\n'+String(x.result).slice(0,1200)).join('');
   }
-  if(/pesquisa/i.test(item)){ try{ const pesq=await comLimite(gerarComPesquisa(item),90000);
+  if(/pesquisa/i.test(item)){ try{ const pesq=await comLimite(gerarComPesquisa(item),envInt('GEMINI_RESEARCH_TIMEOUT_MS',35000,5000,90000));
     const _cp=completeTask(item,comFontes(pesq.texto,pesq.fontes),id); addLog(_cp&&_cp.cancelada?'tarefa pesquisa cancelada enquanto rodava, resultado descartado: '+item:'tarefa pesquisa feita: '+item); return; } /* v194 */
     catch(e){ addLog('tarefa pesquisa sem fontes: '+e.message); } }
   const r=await textoComFallback('Trabalhando em segundo plano pro Senhor Chefe. Faz esta tarefa e entrega o resultado pronto, curto e direto em pt-BR: '+item+_contexto);
-  const _cf=completeTask(item,r.texto,id); addLog(_cf&&_cf.cancelada?'tarefa cancelada enquanto rodava, resultado descartado: '+item:'tarefa feita ('+r.ia+(r.fallback?', fallback':'')+'): '+item); /* v194 */
+  const _cf=completeTask(item,r.texto,id); addLog(_cf&&_cf.cancelada?'tarefa cancelada enquanto rodava, resultado descartado: '+item:'tarefa feita ('+r.provider+(r.fallback_used?', fallback':'')+'): '+item); /* v194 */
 }
 async function trabalharTarefas(){ if(_trabalhando)return; _trabalhando=true;
  try{ for(let rodada=0;rodada<5;rodada++){
