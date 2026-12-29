@@ -156,7 +156,15 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     if(!d.results.some(x=>mesmoResultado(x,item,result,_rid,_rgrupo))){ d.results.push({item,result,at:String(bruto.at||new Date().toISOString()),...(_rid?{id:_rid}:{}),...(_rgrupo?{grupo:_rgrupo}:{}),...((bruto||{}).erro?{erro:true}:{})}); added++; } /* v193: grupo/erro do resultado sobrevivem; v194: id; v197: resultado igual de outra copia fica */
     // v197: resultado com id so fecha a copia dele (ou copia antiga sem id);
     // antes caia no texto e fechava a copia igual aberta de outro trabalho.
-    const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&(!_rid||!x.id)&&k(x.item)===k(item)&&(!_rgrupo||x.grupo===_rgrupo)); if(p){if(_rid&&!p.id)p.id=_rid; p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
+    const p=(_rid?d.pending.find(x=>!x.done&&x.id===_rid):null)||d.pending.find(x=>!x.done&&(!_rid||!x.id)&&k(x.item)===k(item)&&(!_rgrupo||x.grupo===_rgrupo));
+    // v204: resultado de ANTES do refaz nao fecha a tarefa refeita. A pagina
+    // sincroniza a cada 45s mandando os resultados guardados no aparelho,
+    // inclusive o aviso de erro antigo: ele fechava a tarefa que o Senhor
+    // Chefe mandou refazer (como 'concluida' com o texto do erro) e o
+    // resultado novo de verdade era descartado como cancelada. O aviso
+    // antigo fica no historico; so resultado depois do refaz fecha.
+    const _resAt=Date.parse((bruto||{}).at||''); const _refAt=p?Date.parse(p.refeitaEm||''):NaN;
+    if(p&&!(Number.isFinite(_refAt)&&!(Number.isFinite(_resAt)&&_resAt>_refAt))){if(_rid&&!p.id)p.id=_rid; p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} } // v186: fecha a copia do grupo certo; v194: pelo id quando tem
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
     // v200: resultado velho do mesmo texto nao apaga pedido novo. Antes
     // qualquer pendente sem grupo com resultado guardado era descartada na
@@ -230,9 +238,12 @@ export function cancelTask(item,id){ const d=load(); const antes=d.pending.lengt
   canceladasDetalhe.forEach(c=>registrarLapide(d,'tarefasCanceladas',chaveFato(c.item),{grupo:c.grupo,id:c.id})); // v189; v195: lapide por id, copia igual fica
   save(d); return {removed:antes-d.pending.length,canceladas,canceladasDetalhe,grupo:(alvo&&alvo.grupo)||null,tasks:d.pending.filter(x=>!x.done)}; }
 export function retryTask(item,id){ const d=load(); limparLapideTarefa(d,item); /* v189: refazer vale */ const _rid=idTarefaOk(id); const p=(_rid?d.pending.find(x=>x.id===_rid):null)||d.pending.find(x=>!x.done&&x.item===item)||d.pending.find(x=>x.item===item); // v186: copia aberta primeiro; v194: pelo id quando tem
+  // v204: refeitaEm marca o refaz — resultado/aviso anterior a ele (copia
+  // do aparelho ou do banco) nao fecha a tarefa de novo na sync/merge.
+  const _agoraRefaz=new Date().toISOString();
   if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
-    d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;});
-  } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
+    d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;x.refeitaEm=_agoraRefaz;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;delete x.result;});
+  } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; p.refeitaEm=_agoraRefaz; delete p.proximaTentativa; delete p.ultimoErro; delete p.doneAt; delete p.result; }
   else d.pending.push({id:novoIdTarefa(),item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
   save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
 // v161: trabalho em etapas encadeadas. Cada etapa entra na fila na ordem,
@@ -389,7 +400,13 @@ function juntarMemoria(local,remota){
     const _pid=idTarefaOk(p.id);
     const ex=(_pid?d.pending.find(x=>x.id===_pid):null)||d.pending.find(x=>(!_pid||!x.id)&&k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde; v194: pelo id quando tem; v197: texto igual com id diferente e outra copia — merge nao funde nem fecha a igual aberta
     if(!ex){ if(!_pid||d.pending.some(x=>x.id===_pid))p.id=novoIdTarefa(); d.pending.push(p); }
-    else { if(_pid&&!ex.id)ex.id=_pid; if(p.done&&!ex.done){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; } }
+    else { if(_pid&&!ex.id)ex.id=_pid;
+      // v204: mesmo cuidado do sync no merge do banco — copia fechada de
+      // antes do refaz nao fecha a refeita, e refaz mais novo que o
+      // fechamento local reabre (o refaz sobrevive ao reinicio).
+      const _exRef=Date.parse(ex.refeitaEm||''), _pRef=Date.parse(p.refeitaEm||''), _pDone=Date.parse(p.doneAt||''), _exDone=Date.parse(ex.doneAt||'');
+      if(p.done&&!ex.done&&!(Number.isFinite(_exRef)&&!(Number.isFinite(_pDone)&&_pDone>_exRef))){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
+      else if(!p.done&&ex.done&&Number.isFinite(_pRef)&&!(Number.isFinite(_exDone)&&_exDone>_pRef)){ ex.done=false; ex.status='pendente'; ex.tentativas=0; ex.refeitaEm=p.refeitaEm; delete ex.doneAt; delete ex.result; delete ex.proximaTentativa; } }
   }
   for(const r of (remota.results||[])){
     if(r&&r.item&&r.result&&!d.results.some(x=>mesmoResultado(x,r.item,r.result,r.id,r.grupo)))d.results.push(r); // v197: resultado igual de outra copia fica
