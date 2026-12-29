@@ -25,10 +25,14 @@ function save(d){
 export function getMemory(){ return load(); }
 export function addFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); if(!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k)) d.facts.push({fact,at:new Date().toISOString()}); save(d); return d; }
 export function forgetFact(fact){ const d=load(); const k=String(fact).toLowerCase().trim().replace(/\s+/g,' '); const antes=d.facts.length; d.facts=d.facts.filter(f=>!String(f.fact).toLowerCase().trim().replace(/\s+/g,' ').includes(k)); save(d); return {removed:antes-d.facts.length,facts:d.facts}; }
-export function addPending(item){ const d=load(); const it=String(item).slice(0,500); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
+export function addPending(item,quando){ const d=load(); const it=String(item).slice(0,500); const k=it.toLowerCase().trim().replace(/\s+/g,' ');
+  // v144: tarefa agendada pra hora marcada (uma vez). So aceita horario
+  // futuro de ate 30 dias; fora disso vira tarefa normal, sem travar.
+  const q=Date.parse(quando||'');
+  const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
   // v111: mesma tarefa aberta nao entra duas vezes (retry/toque repetido)
-  if(!d.pending.some(x=>!x.done&&String(x.item).toLowerCase().trim().replace(/\s+/g,' ')===k))
-    d.pending.push({item:it,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
+  if(!d.pending.some(x=>!x.done&&String(x.item).toLowerCase().trim().replace(/\s+/g,' ')===k&&(x.quando||'')===quandoOk))
+    d.pending.push({item:it,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})});
   save(d); return d; }
 // v111: erro nao vira loop infinito queimando cota — espera crescente e
 // depois de 3 tentativas para e avisa no resultado, sem apagar a tarefa.
@@ -50,7 +54,9 @@ export function syncTasks(pendentes,resultados){ const d=load(); if(!d.results)d
     const p=d.pending.find(x=>!x.done&&k(x.item)===k(item)); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} }
   for(const bruto of (pendentes||[]).slice(-30)){ const item=String((bruto||{}).item||bruto||'').trim().slice(0,500); if(!item)continue;
     if(d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue;
-    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:'pendente',tentativas:0}); added++; } }
+    const q=Date.parse((bruto||{}).quando||'');
+    const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
+    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})}); added++; } }
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20)}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
