@@ -202,16 +202,33 @@ export function syncFacts(facts,esquecidos){ const d=load(); const chave=chaveFa
 function diaSemanaOk(v){ const n=Number(v); return (v!==null&&v!==undefined&&v!==''&&Number.isInteger(n)&&n>=0&&n<=6)?n:null; }
 function diaMesOk(v){ const n=Number(v); return (v!==null&&v!==undefined&&v!==''&&Number.isInteger(n)&&n>=1&&n<=31)?n:null; }
 function ultimaExecucaoOk(v){ return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):''; } // v187: so data valida entra
+// v190: pausar/retomar rotina com carimbo de hora. Antes, copia antiga de
+// outro aparelho (ativa, sem carimbo) despausava no sync a rotina que ele
+// tinha pausado, e o merge do banco ignorava a pausa — rotina pausada
+// disparava de novo. Agora a decisao mais nova vence dos dois lados:
+// pausadaEm/retomadaEm; copia velha sem carimbo nunca despausa.
+function carimboOk(v){ const s=String(v||''); return Number.isFinite(Date.parse(s))?s:''; }
+function decisaoPausa(r){ const em=carimboOk(r&&r.pausada?r.pausadaEm:(r&&r.retomadaEm));
+  return {pausada:!!(r&&r.pausada),em}; }
+function aplicarDecisaoPausa(alvo,fonte){ const a=decisaoPausa(alvo), f=decisaoPausa(fonte);
+  const fonteVence=(f.em&&f.em>a.em)||(!f.em&&!a.em&&f.pausada&&!a.pausada);
+  if(!fonteVence)return false;
+  if(f.pausada){ alvo.pausada=true; if(f.em)alvo.pausadaEm=f.em; delete alvo.retomadaEm; }
+  else { delete alvo.pausada; delete alvo.pausadaEm; if(f.em)alvo.retomadaEm=f.em; }
+  return true; }
 function chaveRotina(r){ const dm=diaMesOk(r.diaMes); return (dm!==null?'mes-'+dm:(diaSemanaOk(r.diaSemana)===null?'todo-dia':diaSemanaOk(r.diaSemana)))+'|'+r.hora+'|'+String(r.item||'').toLowerCase().trim().replace(/\s+/g,' '); }
 export function addRoutine(hora,item,diaSemana,diaMes){ const d=load(); if(!d.routines)d.routines=[]; const dia=diaSemanaOk(diaSemana); const dm=diaMesOk(diaMes); const nova={hora,item:String(item).trim(),diaSemana:dia,diaMes:dm}; if(Array.isArray(d.rotinasApagadas))d.rotinasApagadas=d.rotinasApagadas.filter(e=>!(e&&e.chave===chaveRotina(nova))); // v189: marcar de novo vale
- if(!d.routines.some(r=>chaveRotina(r)===chaveRotina(nova))) d.routines.push({hora:nova.hora,item:nova.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),ultimaExecucao:'',at:new Date().toISOString()}); save(d); return {routines:d.routines}; }
+ const _ex=d.routines.find(r=>chaveRotina(r)===chaveRotina(nova));
+ if(!_ex) d.routines.push({hora:nova.hora,item:nova.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),ultimaExecucao:'',at:new Date().toISOString()});
+ else if(_ex.pausada){ delete _ex.pausada; delete _ex.pausadaEm; _ex.retomadaEm=new Date().toISOString(); } /* v190: marcar de novo retoma */
+ save(d); return {routines:d.routines}; }
 export function removeRoutine(hora,item,diaSemana,diaMes){ const d=load(); const antes=(d.routines||[]).length; const k=chaveRotina({hora,item,diaSemana,diaMes}); d.routines=(d.routines||[]).filter(r=>chaveRotina(r)!==k); registrarLapide(d,'rotinasApagadas',k); save(d); return {removed:antes-d.routines.length,routines:d.routines}; } // v189: lapide
 // v148: pausar/retomar rotina sem apagar — pausada nao dispara, retomar volta no proximo horario
-export function setRoutinePaused(hora,item,diaSemana,diaMes,pausada){ const d=load(); const k=chaveRotina({hora,item,diaSemana,diaMes}); const alvo=(d.routines||[]).find(r=>chaveRotina(r)===k); if(alvo){ if(pausada)alvo.pausada=true; else delete alvo.pausada; save(d); } return {found:!!alvo,pausada:!!pausada,routines:d.routines||[]}; }
+export function setRoutinePaused(hora,item,diaSemana,diaMes,pausada){ const d=load(); const k=chaveRotina({hora,item,diaSemana,diaMes}); const alvo=(d.routines||[]).find(r=>chaveRotina(r)===k); if(alvo){ if(pausada){ alvo.pausada=true; alvo.pausadaEm=new Date().toISOString(); delete alvo.retomadaEm; } else { delete alvo.pausada; delete alvo.pausadaEm; alvo.retomadaEm=new Date().toISOString(); } save(d); } return {found:!!alvo,pausada:!!pausada,routines:d.routines||[]}; } // v190: carimbo da decisao
 export function syncRoutines(routines,apagadas){ const d=load(); if(!d.routines)d.routines=[];
   for(const bruto of (apagadas||[]).slice(-200)){ const chave=String((bruto||{}).chave||bruto||'').slice(0,600); if(!chave)continue;
     registrarLapide(d,'rotinasApagadas',chave,null,String((bruto||{}).at||'')||undefined);
-    d.routines=d.routines.filter(r=>chaveRotina(r)!==chave); } /* v189: apagada offline sai */ const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,1200); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const dia=diaSemanaOk((bruto||{}).diaSemana); const dm=diaMesOk((bruto||{}).diaMes); const k=chaveRotina({hora,item,diaSemana:dia,diaMes:dm}); if(lapideRotina(d,k))continue; if(!vistos.has(k)){ vistos.add(k); d.routines.push({hora,item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),...((bruto||{}).pausada?{pausada:true}:{}),ultimaExecucao:ultimaExecucaoOk((bruto||{}).ultimaExecucao),at:new Date().toISOString()}); added++; } else { const ex=d.routines.find(r=>chaveRotina(r)===k); if(ex){ if((bruto||{}).pausada)ex.pausada=true; else delete ex.pausada; const ue=ultimaExecucaoOk((bruto||{}).ultimaExecucao); if(ue>ultimaExecucaoOk(ex.ultimaExecucao))ex.ultimaExecucao=ue; } } /* v187: data mais nova vence, rotina de hoje nao repete */ } save(d); return {added,routines:d.routines,apagadas:(d.rotinasApagadas||[]).map(e=>({chave:e.chave,at:e.at}))}; }
+    d.routines=d.routines.filter(r=>chaveRotina(r)!==chave); } /* v189: apagada offline sai */ const vistos=new Set(d.routines.map(chaveRotina)); let added=0; for(const bruto of (routines||[]).slice(0,50)){ const hora=String((bruto||{}).hora||''); const item=String((bruto||{}).item||'').trim().slice(0,1200); if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)||!item)continue; const dia=diaSemanaOk((bruto||{}).diaSemana); const dm=diaMesOk((bruto||{}).diaMes); const k=chaveRotina({hora,item,diaSemana:dia,diaMes:dm}); if(lapideRotina(d,k))continue; if(!vistos.has(k)){ vistos.add(k); const _dec=decisaoPausa(bruto||{}); d.routines.push({hora,item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),...(_dec.pausada?{pausada:true,...(_dec.em?{pausadaEm:_dec.em}:{})}:(_dec.em?{retomadaEm:_dec.em}:{})),ultimaExecucao:ultimaExecucaoOk((bruto||{}).ultimaExecucao),at:new Date().toISOString()}); added++; } else { const ex=d.routines.find(r=>chaveRotina(r)===k); if(ex){ aplicarDecisaoPausa(ex,bruto||{}); const ue=ultimaExecucaoOk((bruto||{}).ultimaExecucao); if(ue>ultimaExecucaoOk(ex.ultimaExecucao))ex.ultimaExecucao=ue; } } /* v190: copia antiga nao despausa */ /* v187: data mais nova vence, rotina de hoje nao repete */ } save(d); return {added,routines:d.routines,apagadas:(d.rotinasApagadas||[]).map(e=>({chave:e.chave,at:e.at}))}; }
 export function checkRoutines(hoje,horaAtual,diaSemanaAtual,diaMesAtual,ultimoDiaMes){ const d=load(); const disparadas=[]; const nomes=['domingo','segunda','terca','quarta','quinta','sexta','sabado']; for(const r of (d.routines||[])){ if(r.pausada||lapideRotina(d,chaveRotina(r),r.at))continue; /* v189 */ const dia=diaSemanaOk(r.diaSemana); const dm=diaMesOk(r.diaMes); if(dm!==null){ const alvo=Math.min(dm,ultimoDiaMes||31); if(diaMesAtual!==alvo)continue; } else if(dia!==null&&dia!==diaSemanaAtual)continue; if(r.ultimaExecucao!==hoje && horaAtual>=r.hora){ r.ultimaExecucao=hoje; const rotulo='rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora)); const _et=etapasDoTexto(r.item);
       if(_et){ empurrarEtapas(d,_et,'',rotulo); }
       else d.pending.push({item:'Rotina '+(dm!==null?'mensal do dia '+dm+' as '+r.hora:(dia===null?'das '+r.hora:'de '+nomes[dia]+' as '+r.hora))+': '+r.item,at:new Date().toISOString(),done:false,status:'pendente'});
@@ -297,7 +314,7 @@ function juntarMemoria(local,remota){
     if(!r||!r.hora||!r.item||lapideRotina(d,chaveRotina(r),r.at))continue;
     const exR=d.routines.find(x=>chaveRotina(x)===chaveRotina(r));
     if(!exR)d.routines.push(r);
-    else { const ue=ultimaExecucaoOk(r.ultimaExecucao); if(ue>ultimaExecucaoOk(exR.ultimaExecucao))exR.ultimaExecucao=ue; } // v187: banco nao ressuscita rotina ja feita hoje
+    else { aplicarDecisaoPausa(exR,r); const ue=ultimaExecucaoOk(r.ultimaExecucao); if(ue>ultimaExecucaoOk(exR.ultimaExecucao))exR.ultimaExecucao=ue; } // v187+v190: banco nao ressuscita rotina feita hoje nem despausa a pausada
   }
   // v131: conta conectada sobrevive ao reinicio via banco permanente
   const cgR=remota.contas&&remota.contas.google, cgL=d.contas&&d.contas.google;
