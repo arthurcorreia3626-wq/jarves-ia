@@ -56,7 +56,7 @@ export function syncTasks(pendentes,resultados){ const d=load(); if(!d.results)d
     if(d.results.some(x=>k(x.item)===k(item)&&!x.erro))continue;
     const q=Date.parse((bruto||{}).quando||'');
     const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
-    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{})}); added++; } }
+    if(!d.pending.some(x=>!x.done&&k(x.item)===k(item))){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; d.pending.push({item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } }
   if(d.results.length>60)d.results=d.results.slice(-60);
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20)}; }
 export function addLog(log){ const d=load(); d.logs.push({log,at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
@@ -75,7 +75,33 @@ export function retryTask(item){ const d=load(); const p=d.pending.find(x=>x.ite
   if(p){ p.done=false; p.status='pendente'; p.tentativas=0; delete p.proximaTentativa; delete p.ultimoErro; }
   else d.pending.push({item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
   save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
-export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
+// v161: trabalho em etapas encadeadas. Cada etapa entra na fila na ordem,
+// com grupo/etapa/total; a fila so roda a etapa seguinte depois que a
+// anterior terminou, e ela recebe o resultado das anteriores como contexto.
+// Item com prefixo "Etapa N/T:" pra nunca colidir com tarefa comum igual.
+export function addPendingEtapas(etapas){
+  const lista=(Array.isArray(etapas)?etapas:[]).map(x=>String(x||'').trim().slice(0,400)).filter(x=>x.length>=3).slice(0,5);
+  const d=load(); if(lista.length<2) return {erro:'preciso de pelo menos 2 etapas separadas por ;',tasks:d.pending.filter(p=>!p.done)};
+  const grupo='etapas-'+Date.now().toString(36);
+  const total=lista.length; const criadas=[];
+  lista.forEach((texto,i)=>{
+    const item='Etapa '+(i+1)+'/'+total+': '+texto;
+    if(!d.pending.some(x=>!x.done&&x.item===item)){
+      d.pending.push({item,at:new Date().toISOString(),done:false,status:'pendente',tentativas:0,grupo,etapa:i+1,total});
+      criadas.push(item);
+    }
+  });
+  save(d); return {grupo,total,criadas,tasks:d.pending.filter(p=>!p.done)};
+}
+export function completeTask(item,result){ const d=load(); const p=d.pending.find(x=>!x.done&&x.item===item); if(p){p.done=true;p.status='concluida';p.result=result;p.doneAt=new Date().toISOString();} if(!d.results)d.results=[]; if(!d.results.some(x=>x.item===item&&String(x.result||'').slice(0,120)===String(result||'').slice(0,120)))d.results.push({item,result,at:new Date().toISOString()}); if(p&&p.grupo&&p.etapa===p.total){
+    const doGrupo=d.pending.filter(x=>x.grupo===p.grupo).sort((a,b)=>a.etapa-b.etapa);
+    if(doGrupo.every(x=>x.done&&x.result)){
+      const junto='Trabalho em etapas pronto ('+p.total+'/'+p.total+'), Senhor Chefe:'+doGrupo.map(x=>'\n\n✅ '+x.item+'\n'+String(x.result).slice(0,1500)).join('');
+      if(!d.results.some(x=>x.item==='Trabalho em etapas ('+p.total+' etapas)'&&String(x.result||'').slice(0,120)===junto.slice(0,120)))
+        d.results.push({item:'Trabalho em etapas ('+p.total+' etapas)',result:junto,at:new Date().toISOString()});
+    }
+  }
+  if(d.results.length>60)d.results=d.results.slice(-60); save(d); return d; }
 
 // v131: conta Google conectada via OAuth oficial. Guarda so email/nome e o
 // token de renovacao CIFRADO (quem cifra e o servidor); senha nunca entra.
