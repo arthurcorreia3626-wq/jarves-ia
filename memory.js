@@ -30,8 +30,14 @@ export function forgetFact(fact){ const d=load(); const k=String(fact).toLowerCa
 function etapasDoTexto(item){ const m=String(item||'').trim().match(/^(?:trabalha|trabalho|faz)?\s*(?:em|por)\s+etapas?\s*:?\s*(.+)$/i); if(!m)return null;
   const lista=m[1].split(';').map(x=>x.trim().slice(0,400)).filter(x=>x.length>=3).slice(0,5);
   return lista.length>=2?lista:null; }
+let _seqGrupo=0;
+// v185: id de grupo unico de verdade. So Date.now() colidia quando duas
+// rotinas em etapas disparavam no mesmo milissegundo: os dois trabalhos
+// viravam um grupo so, etapa de um rodava com a base do outro e cancelar
+// ou falhar um mexia nos dois. Contador + aleatorio separa cada trabalho.
+function novoGrupo(){ return 'etapas-'+Date.now().toString(36)+'-'+(++_seqGrupo).toString(36)+Math.random().toString(36).slice(2,7); }
 function empurrarEtapas(d,lista,quandoOk,rotulo){
-  const total=lista.length; const grupo='etapas-'+Date.now().toString(36); let criadas=0;
+  const total=lista.length; const grupo=novoGrupo(); let criadas=0;
   lista.forEach((texto,i)=>{ const item='Etapa '+(i+1)+'/'+total+(rotulo?' ('+rotulo+')':'')+': '+texto;
     if(!d.pending.some(x=>!x.done&&x.item===item)){
       d.pending.push({item,at:new Date().toISOString(),done:false,status:quandoOk?'agendada':'pendente',tentativas:0,grupo,etapa:i+1,total,...(quandoOk?{quando:quandoOk}:{})}); criadas++; } });
@@ -115,7 +121,7 @@ export function addPendingEtapas(etapas,quando){
   const d=load(); if(lista.length<2) return {erro:'preciso de pelo menos 2 etapas separadas por ;',tasks:d.pending.filter(p=>!p.done)};
   const q=Date.parse(quando||'');
   const quandoOk=(Number.isFinite(q)&&q>Date.now()&&q<Date.now()+30*24*3600*1000)?new Date(q).toISOString():'';
-  const grupo='etapas-'+Date.now().toString(36);
+  const grupo=novoGrupo();
   const total=lista.length; const criadas=[];
   lista.forEach((texto,i)=>{
     const item='Etapa '+(i+1)+'/'+total+': '+texto;
