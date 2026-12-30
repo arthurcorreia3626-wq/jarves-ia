@@ -67,7 +67,7 @@ try {
   roteiro = { resumos: ['A comissao e de 37% e vende sozinho.', 'Aprendizado limpo refeito com base nas fontes.'],
               vereditos: [APROVADO, APROVADO] };
   let s = await subir(memBase({}));
-  confere('health v226', s.health?.versao === 'v226', JSON.stringify(s.health?.versao));
+  confere('health v225', s.health?.versao === 'v225', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   const script = pagina.split('<script>')[1].split('</script>')[0];
   const scriptFile = path.join(dir, 'pagina.js'); fs.writeFileSync(scriptFile, script);
