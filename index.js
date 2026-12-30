@@ -7046,7 +7046,8 @@ async function textoComFallback(prompt,opts={}){
     gemini:async()=>{
       // v215: flash completo primeiro; se ele falhar (cota/modelo), tenta o
       // lite antes de desistir pro Groq. Temperatura menor = menos invencao.
-      const modelos=[GEMINI_MODELO,...(GEMINI_MODELO_RESERVA&&GEMINI_MODELO_RESERVA!==GEMINI_MODELO?[GEMINI_MODELO_RESERVA]:[])];
+      const preferido=opts.modeloPreferido||GEMINI_MODELO;
+      const modelos=[preferido,...[GEMINI_MODELO,GEMINI_MODELO_RESERVA].filter(m=>m&&m!==preferido)];
       let ultimoErro=null;
       for(const modelo of modelos){
         const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),geminiTimeout);
@@ -7104,12 +7105,13 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
       const parts = [{text: `Memória:\n${summary(scope,text)}\n\nConversa recente (continua daqui, sem repetir):\n${historicoConversa(body,scope)||'(começo da conversa)'}\n\nSenhor Chefe: ${text||'[imagem]'}`},{inlineData:{data:imageBase64, mimeType:mimeType||'image/jpeg'}}];
       const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),envInt('GEMINI_TIMEOUT_MS',25000,1000,60000));
       try{
-        let r; try{ r = await ai.models.generateContent({ model:GEMINI_MODELO, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,temperature:0.35,maxOutputTokens:900,abortSignal:ctrl.signal} }); }catch(e){ r = await ai.models.generateContent({ model:GEMINI_MODELO_RESERVA, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,temperature:0.35,maxOutputTokens:900} }); }
+        let r; try{ r = await ai.models.generateContent({ model:GEMINI_MODELO_RESERVA, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,temperature:0.35,maxOutputTokens:900,abortSignal:ctrl.signal} }); }catch(e){ r = await ai.models.generateContent({ model:GEMINI_MODELO, contents:[{role:'user',parts}], config:{systemInstruction:TREINO_JARVES,temperature:0.35,maxOutputTokens:900} }); }
         textoIa=r.text;
       }finally{ clearTimeout(timer); }
       meta={provider:'gemini',fallback_used:false,latency_ms:Date.now()-inicio};
     }else{
-      const r = await textoComFallback(`Memória:\n${summary(scope,text)}\n\nConversa recente (continua daqui, sem repetir resposta anterior):\n${historicoConversa(body,scope)||'(começo da conversa)'}\n\nSenhor Chefe: ${text}`);
+      const complexo=text.length>280||/\b(codigo|programa|analisa|analise|plano|estrategia|explica detalhado|passo a passo|roteiro|contrato|calcula.*(juros|parcela)|pesquisa profunda)\b/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+      const r = await textoComFallback(`Memória:\n${summary(scope,text)}\n\nConversa recente (continua daqui, sem repetir resposta anterior):\n${historicoConversa(body,scope)||'(começo da conversa)'}\n\nSenhor Chefe: ${text}`,{modeloPreferido:complexo?GEMINI_MODELO:GEMINI_MODELO_RESERVA});
       textoIa=r.texto; meta=r;
     }
     const reply = (body._semFontes?'⚠️ Não consegui pesquisar com fontes agora, Senhor Chefe (cota grátis da busca). Resposta sem fontes:\n\n':'') + textoIa;
