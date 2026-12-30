@@ -19,6 +19,7 @@ confere('estrategia forte nao e fraca', respostaFraca('estrategia pra vender', f
 confere('simples curta nao refaz', respostaFraca('oi', 'Oi.') === false);
 confere('fato sem numero avisa direto', /não achei o valor exato/.test(garantirFatoDireto('qual a taxa da Shopee?', 'A Shopee cobra taxas variadas dos vendedores.')));
 confere('fato com numero nao mexe', garantirFatoDireto('qual a taxa?', 'A taxa e 14% por pedido.') === 'A taxa e 14% por pedido.');
+confere('lista de noticias nao e fato direto', /não achei o valor exato/.test(garantirFatoDireto('qual a taxa da Shopee?', 'Achei estas fontes reais agora:\n1. Taxa sobe 550% - Jornal')));
 confere('termo oficial shopee taxa', termoBuscaFato('qual a taxa da Shopee pra afiliado?') === 'shopee taxa comissao oficial');
 confere('capital japao local', /Tóquio/.test(respostaRapida('qual a capital do Japão?')?.reply || ''));
 confere('piada local', respostaRapida('conta uma piada')?.tipo === 'piada');
@@ -49,7 +50,7 @@ try {
   let health = null;
   for (let i = 0; i < 60; i++) { try { const h = await fetch(`http://127.0.0.1:${porta}/health`);
     if (h.ok) { health = await h.json(); break; } } catch {} await espera(200); }
-  confere('health v231', health?.versao === 'v231', JSON.stringify(health?.versao));
+  confere('health v232', health?.versao === 'v232', JSON.stringify(health?.versao));
   const chat = async text => { const t0 = Date.now();
     const r = await (await fetch(`http://127.0.0.1:${porta}/chat`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json();
@@ -60,11 +61,11 @@ try {
   const est = await chat('cria uma estrategia pra vender achadinhos sem estoque');
   confere('estrategia fraca refeita forte', /Dia 7/.test(est.reply || '') && chamadas >= antes + 2, 'chamadas=' + (chamadas - antes));
   const pagina = await (await fetch(`http://127.0.0.1:${porta}/`)).text();
-  confere('pagina v231', pagina.includes("const VERSAO_JARVES='v231'"));
+  confere('pagina v232', pagina.includes("const VERSAO_JARVES='v232'"));
   confere('voz busca frases em paralelo', pagina.includes('busca todas as frases em paralelo'));
   confere('palco com bracos de montagem', pagina.includes('bracos de montagem') && pagina.includes('aneis de varredura'));
   const aud = await (await fetch(`http://127.0.0.1:${porta}/auditoria`)).json();
-  confere('/auditoria v231', aud.versao === 'v231' && JSON.stringify(aud.checklist.feito).includes('v231'));
+  confere('/auditoria v232', aud.versao === 'v232' && JSON.stringify(aud.checklist.feito).includes('v231'));
 } finally { filho.kill(); mock.close(); }
 console.log(total - falhas + '/' + total + ' ok');
 process.exit(falhas ? 1 : 0);

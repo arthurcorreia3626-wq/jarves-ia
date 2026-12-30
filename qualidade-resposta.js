@@ -73,7 +73,13 @@ export function garantirFatoDireto(texto, reply) {
   if (!r) return r;
   const pedeNumero = /\b(taxa|comissao|frete|preco|valor|quanto (custa|vale|e|cobra|paga)|percentual|porcentagem|salario|limite)\b/.test(t);
   if (!pedeNumero) return r;
-  const temNumero = /(\d+\s*%|r\$\s*\d|\d+[.,]\d+|\b\d+\s*(reais|dias|horas)\b)/i.test(r);
+  // v232: lista de titulos de noticias nao e resposta direta, mesmo com
+  // numero no titulo (medido ao vivo v231: taxa Shopee voltou lista).
+  if (/^achei estas fontes reais/i.test(r)) {
+    return 'Senhor Chefe, direto: não achei o valor exato confirmado nas fontes agora — confere na página oficial da plataforma antes de confiar. Fontes que achei:\n\n' + r;
+  }
+  const primeiraLinha = r.split('\n')[0];
+  const temNumero = /(\d+\s*%|r\$\s*\d|\d+[.,]\d+|\b\d+\s*(reais|dias|horas)\b)/i.test(primeiraLinha);
   if (temNumero) return r;
   if (/nao achei|não achei|sem fontes|nao encontrei|não encontrei/i.test(r.slice(0, 200))) return r;
   return 'Senhor Chefe, direto: não achei o valor exato confirmado nas fontes agora — o que achei foi isto, confere no oficial antes de confiar:\n\n' + r;

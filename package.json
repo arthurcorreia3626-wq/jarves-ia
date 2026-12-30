@@ -8,11 +8,11 @@
   },
   "name": "projeto-gemini",
   "scripts": {
-    "build": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node --check estudo-ocioso.js && node --check pesquisa.js && node --check conexoes.js && node --check resposta-rapida.js && echo build ok",
+    "build": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node --check estudo-ocioso.js && node --check pesquisa.js && node --check conexoes.js && node --check resposta-rapida.js && node --check qualidade-resposta.js && echo build ok",
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "test": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node --check estudo-ocioso.js && node --check pesquisa.js && node --check conexoes.js && node --check resposta-rapida.js && node testes.mjs && node testes-memoria-remota.mjs && node testes-backend.mjs && node testes-memoria-continua.mjs && node testes-backend-completo.mjs"
+    "test": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node --check estudo-ocioso.js && node --check pesquisa.js && node --check conexoes.js && node --check resposta-rapida.js && node --check qualidade-resposta.js && node testes.mjs && node testes-memoria-remota.mjs && node testes-backend.mjs && node testes-memoria-continua.mjs && node testes-backend-completo.mjs"
   },
   "type": "module",
-  "version": "1.0.230"
+  "version": "1.0.232"
 }
