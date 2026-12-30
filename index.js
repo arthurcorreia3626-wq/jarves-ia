@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
-import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas, getIdempotencyRecord, putIdempotencyRecord, rememberEpisode, rememberSemantic, rememberPreference, correctContinuousMemory, recallContinuousMemory, estudoOciosoStatus, marcarUsoJarves, reservarEstudoOcioso, concluirEstudoOcioso, falharEstudoOcioso } from './memory.js';
+import { getMemory, addFact, addPending, completeTask, addLog, summary, forgetFact, syncFacts, addRoutine, removeRoutine, setRoutinePaused, syncRoutines, checkRoutines, failTask, syncTasks, iniciarTarefa, bancoRemotoStatus, sincronizarBancoRemoto, contaGoogle, salvarContaGoogle, removerContaGoogle, cancelTask, retryTask, addPendingEtapas, getIdempotencyRecord, putIdempotencyRecord, rememberEpisode, rememberSemantic, rememberPreference, correctContinuousMemory, recallContinuousMemory, estudoOciosoStatus, marcarUsoJarves, reservarEstudoOcioso, concluirEstudoOcioso, falharEstudoOcioso, marcarEstudoVisto } from './memory.js';
 import { escolherTema } from './estudo-ocioso.js';
 import { extractExplicitMemory } from './memoria-continua.js';
 import { createIdempotencyMiddleware, envInt, financialGuard, googleConfirmationGuard, memoryScope, runGeminiThenGroq, safeErrorMessage, sanitizePromptText } from './backend.js';
@@ -12,7 +12,7 @@ import { HOLO_ASSETS } from './holo-assets.js';
 import { HOLO_OBJ } from './holo-obj-assets.js';
 import { APK_BASE64, APK_VERSAO } from './apk-assets.js';
 const app = express();
-const VERSAO_JARVES='v217'; // v217: estudo ocioso em segundo plano (ordem dele 29/12 noite): sem uso ha 10 min, sem chat/tarefa, ela pesquisa na internet em fontes gratis (Google News + Wikipedia), resume no Gemini Lite e guarda na memoria continua com fontes; teto 6/dia reservado antes, intervalo 30 min, pausa se ele voltar; comando 'estuda agora' e 'o que voce estudou' no chat, GET /estudo. Render Free dorme sem trafego: estudo roda com servidor acordado, nao 24h continuo. v216: tarefa cancelada e depois refeita nao some na sincronizacao (lapide antiga do cancelamento nao apaga a refeita; carimbo de vida at/refeitaEm no servidor, merge do banco e pagina). v215: conversa com fio e logica (historico das ultimas trocas entra no pedido ao Gemini - antes cada mensagem ia sozinha, ela repetia e respondia sem sentido em continuacao tipo 'e esse resultado vezes 2'); modelo principal flash completo com reserva lite automatica se falhar; temperatura menor e teto de resposta; regra anti-repeticao no treino; resposta local de dono nao sequestra pergunta longa; pagina revalida cache em vez de baixar 628KB toda vez; tarefa de fundo espera o chat. Tarefa cancelada e depois refeita tambem nao some na sincronizacao (lapide antiga de outro aparelho derrubava a refeita pelo id/at antigo no servidor, no merge do banco e ficava guardada na pagina; carimbo de vida mais novo entre criacao e refaz vence lapide anterior nos tres lados e a lapide vencida sai; cancelar de novo com carimbo mais novo continua cancelando). v214: rotina recriada/retomada depois de apagada nao some quando a lapide antiga de outro aparelho sincroniza depois (carimbo de vida mais novo vence na pagina, no servidor e no merge do banco; lapide vencida sai dos dois lados); v213: desligar a conta Google nao volta do banco permanente (lapide googleDesconectadoEm com carimbo; copia antiga ligada nao religa, reconectar depois vale); v212: pedido igual de proposito executa de novo (replay guardado so com codigo unico requestId; sem codigo o hash do corpo repetia a resposta velha por 10 min e engolia guardar/sincronizar de novo; sem codigo so segura duplicado simultaneo; pagina poe codigo unico em todo POST proprio); v211: fato reaprendido nao some na sincronizacao (lapide antiga de outro aparelho ou nao limpa pelo guarda/anota/aprende apagava o fato guardado de novo; reaprendido com carimbo vence lapide antiga, esquecer de novo com carimbo mais novo apaga); v210: rotina criada/retomada depois do horario nao dispara na hora hoje (carimbo at atravessa pagina/sync/servidor; recriada offline depois de apagada nao some na sync); v209: versao unica de verdade - pagina e service worker recebem a versao do servidor (antes pagina fixa v206 x servidor v208 fazia recarregar sozinha em loop); auto-update no maximo 1x por sessao/versao; v208: memoria continua episodica/semantica/preferencia/correcao/esquecimento/recuperacao por contexto; v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
+const VERSAO_JARVES='v218'; // v218: aviso unico de estudo novo (nucleo trabalho sozinha com resultado entregue): estudo ocioso terminado e nao visto avisa UMA vez sozinha quando ele volta (abre a pagina/volta pra ela/foco, checagem periodica junto do anunciarResultados, ou fim da resposta do chat), com tema/resumo/fontes, e marca visto no servidor (POST /estudo/visto idempotente, carimbo estudoVistoEm so anda pra frente; merge do banco: estudo concluido mais novo e visto maior vencem, copia antiga nao ressuscita aviso visto nem apaga pendente mais novo); 'o que voce estudou' e 'estuda agora' tambem marcam visto; nao interrompe digitacao (espera checagem ociosa). v217: estudo ocioso em segundo plano (ordem dele 29/12 noite): sem uso ha 10 min, sem chat/tarefa, ela pesquisa na internet em fontes gratis (Google News + Wikipedia), resume no Gemini Lite e guarda na memoria continua com fontes; teto 6/dia reservado antes, intervalo 30 min, pausa se ele voltar; comando 'estuda agora' e 'o que voce estudou' no chat, GET /estudo. Render Free dorme sem trafego: estudo roda com servidor acordado, nao 24h continuo. v216: tarefa cancelada e depois refeita nao some na sincronizacao (lapide antiga do cancelamento nao apaga a refeita; carimbo de vida at/refeitaEm no servidor, merge do banco e pagina). v215: conversa com fio e logica (historico das ultimas trocas entra no pedido ao Gemini - antes cada mensagem ia sozinha, ela repetia e respondia sem sentido em continuacao tipo 'e esse resultado vezes 2'); modelo principal flash completo com reserva lite automatica se falhar; temperatura menor e teto de resposta; regra anti-repeticao no treino; resposta local de dono nao sequestra pergunta longa; pagina revalida cache em vez de baixar 628KB toda vez; tarefa de fundo espera o chat. Tarefa cancelada e depois refeita tambem nao some na sincronizacao (lapide antiga de outro aparelho derrubava a refeita pelo id/at antigo no servidor, no merge do banco e ficava guardada na pagina; carimbo de vida mais novo entre criacao e refaz vence lapide anterior nos tres lados e a lapide vencida sai; cancelar de novo com carimbo mais novo continua cancelando). v214: rotina recriada/retomada depois de apagada nao some quando a lapide antiga de outro aparelho sincroniza depois (carimbo de vida mais novo vence na pagina, no servidor e no merge do banco; lapide vencida sai dos dois lados); v213: desligar a conta Google nao volta do banco permanente (lapide googleDesconectadoEm com carimbo; copia antiga ligada nao religa, reconectar depois vale); v212: pedido igual de proposito executa de novo (replay guardado so com codigo unico requestId; sem codigo o hash do corpo repetia a resposta velha por 10 min e engolia guardar/sincronizar de novo; sem codigo so segura duplicado simultaneo; pagina poe codigo unico em todo POST proprio); v211: fato reaprendido nao some na sincronizacao (lapide antiga de outro aparelho ou nao limpa pelo guarda/anota/aprende apagava o fato guardado de novo; reaprendido com carimbo vence lapide antiga, esquecer de novo com carimbo mais novo apaga); v210: rotina criada/retomada depois do horario nao dispara na hora hoje (carimbo at atravessa pagina/sync/servidor; recriada offline depois de apagada nao some na sync); v209: versao unica de verdade - pagina e service worker recebem a versao do servidor (antes pagina fixa v206 x servidor v208 fazia recarregar sozinha em loop); auto-update no maximo 1x por sessao/versao; v208: memoria continua episodica/semantica/preferencia/correcao/esquecimento/recuperacao por contexto; v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
 const VERSAO_APK_ATUAL='v176';
 // ===== v98 seguranca/estabilidade =====
 // Headers basicos, limite de tamanho, rate limit por IP, bloqueio de POST de
@@ -3580,6 +3580,7 @@ async function anunciarResultados(){
  // at|item|resultado, ids anunciados guardados no aparelho e marcados
  // ANTES de mostrar/notificar, "visto" = maior at, notificacao com tag
  // unica e aviso "to trabalhando" uma vez por conjunto de tarefas.
+ avisarEstudoNovo(); // v218: junto da checagem de resultados (abertura + 45s)
  if(window.__jarvesAnunciando)return;
  window.__jarvesAnunciando=true;
  try{
@@ -3631,6 +3632,34 @@ async function anunciarResultados(){
   }
  }catch(e){}finally{window.__jarvesAnunciando=false}
 }
+
+// ===== v218: aviso unico de estudo novo =====
+// Estudo ocioso terminado e nao visto: avisa UMA vez sozinha quando ele
+// volta (abertura/45s via anunciarResultados, visibilitychange e foco),
+// mostra tema/resumo/fontes no chat e marca visto no servidor. Nao repete
+// na sessao (carimbo guardado) nem apos recarregar (visto no servidor).
+// Digitando ou pagina escondida: espera a proxima checagem, sem roubar foco.
+function avisarEstudoNovo(){
+ if(window.__jarvesAvisandoEstudo)return;
+ window.__jarvesAvisandoEstudo=true;
+ (async function(){
+  try{
+   if(document.hidden)return;
+   const campo=document.getElementById('text');
+   if(campo&&campo.value&&campo.value.trim())return;
+   const r=await fetch('/estudo',{cache:'no-store'}); if(!r.ok)return;
+   const j=await r.json(); const av=j&&j.estudo&&j.estudo.avisoPendente; if(!av)return;
+   window.__jarvesEstudoAvisado=window.__jarvesEstudoAvisado||{};
+   if(window.__jarvesEstudoAvisado[av.quando])return;
+   window.__jarvesEstudoAvisado[av.quando]=1;
+   const NL=String.fromCharCode(10);
+   add('📚 Enquanto tu tava fora, estudei sozinha: '+av.tema+'.'+NL+av.resumo+((av.fontes&&av.fontes.length)?NL+'Fontes: '+av.fontes.map(function(f){return f.url}).join(' · '):''),'ia');
+   try{await fetch('/estudo/visto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ateEm:av.quando})})}catch(e){}
+  }catch(e){}finally{window.__jarvesAvisandoEstudo=false}
+ })();
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)avisarEstudoNovo()});
+window.addEventListener('focus',function(){avisarEstudoNovo()});
 async function sincronizarMemoria(auto){
  function lerLocal(){try{return JSON.parse(localStorage.getItem('jarvesMemoria')||'[]')}catch(e){return[]}}
  const chave=function(x){return String(x).toLowerCase().trim().replace(/\\s+/g,' ')};
@@ -6425,7 +6454,7 @@ let p;addEventListener('appinstalled',()=>{try{localStorage.setItem('jarves-inst
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, ...(process.env.GEMINI_API_BASE_URL?{httpOptions:{baseUrl:process.env.GEMINI_API_BASE_URL}}:{}) });
 const GEMINI_MODELO=process.env.GEMINI_MODEL||'gemini-3.5-flash';
 const GEMINI_MODELO_RESERVA=process.env.GEMINI_MODEL_FALLBACK||'gemini-3.5-flash-lite';
-app.get('/health', (req,res)=>{ const banco=bancoRemotoStatus(); res.json({ok:true,versao:VERSAO_JARVES,criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',uptime_s:Math.round(process.uptime()),ias:{gemini:!!process.env.GEMINI_API_KEY,groq:groqAtiva()},providers:{gemini:{configured:!!process.env.GEMINI_API_KEY,model:GEMINI_MODELO},groq:{configured:groqAtiva(),model:GROQ_MODELO}},estudoOcioso:(()=>{const e=estudoOciosoStatus();return {ativo:e.ativo,estudando:e.estudando,feitosHoje:e.feitosHoje,maxDia:e.maxDia,total:e.total,ultimoTema:e.ultimoTema,ultimoEstudoEm:e.ultimoEstudoEm};})(),persistence:{configured:banco.configurado,mode:banco.modo,degraded:banco.degradado,cache_ttl_ms:banco.cacheTtlMs,last_read:banco.ultimaLeitura,last_write:banco.ultimoEnvio,last_error:banco.ultimoErro}}); });
+app.get('/health', (req,res)=>{ const banco=bancoRemotoStatus(); res.json({ok:true,versao:VERSAO_JARVES,criador:'Arthur Correia Pereira, o Senhor Chefe',custo:'somente rotas gratuitas',uptime_s:Math.round(process.uptime()),ias:{gemini:!!process.env.GEMINI_API_KEY,groq:groqAtiva()},providers:{gemini:{configured:!!process.env.GEMINI_API_KEY,model:GEMINI_MODELO},groq:{configured:groqAtiva(),model:GROQ_MODELO}},estudoOcioso:(()=>{const e=estudoOciosoStatus();return {ativo:e.ativo,estudando:e.estudando,feitosHoje:e.feitosHoje,maxDia:e.maxDia,total:e.total,ultimoTema:e.ultimoTema,ultimoEstudoEm:e.ultimoEstudoEm,avisoPendente:e.avisoPendente?{tema:e.avisoPendente.tema,quando:e.avisoPendente.quando}:null};})(),persistence:{configured:banco.configurado,mode:banco.modo,degraded:banco.degradado,cache_ttl_ms:banco.cacheTtlMs,last_read:banco.ultimaLeitura,last_write:banco.ultimoEnvio,last_error:banco.ultimoErro}}); });
 
 app.get('/auditoria', limiteRequisicoes(30), (req,res)=>res.json({versao:VERSAO_JARVES,etapa:'JARVES 3.0 etapa 1 - auditoria',aparelho:'Samsung Galaxy A07 4GB RAM',inventario:{servidor:'index.js (Node ESM, Express)',memoria:'memory.js + banco externo opcional',holograma:'holo-assets.js + holo-obj-assets.js + public/holo',android:'android/ (bolinha, ler tela, assistente, escuta, alarme, casa, seguranca)',apkReal:VERSAO_APK_ATUAL},checklist:{feito:['holograma fundo limpo so objeto move','resposta direta sem narrar tela','memoria/tarefas/rotinas','voz masculina servidor com fallback','casa Mibo/Home guiado com permissao','Google OAuth com aprovacao'],parcial:['memoria permanente externa aguarda valores no Render','Groq aguarda chave no Render','Google aguarda client no Render','APK v173 alinhado, aguarda instalacao/teste no A07'],pendente:['teste fisico A07 completo','cameras vinculadas de verdade']},regra:'nada removido; sem senha/chave no chat; aprovacao pra dinheiro/mensagem/conta/comando fisico'}));// Diagnostico honesto (v98): o que esta de pe, sem expor chave nem dado sensivel.
 app.get('/diagnostico', limiteRequisicoes(30), (req,res)=>{
@@ -7120,6 +7149,9 @@ async function estudarOcioso({forcado=false}={}){
   finally{ _estudandoAgora=false; }
 }
 app.get('/estudo', limiteRequisicoes(30), (req,res)=>res.json({versao:VERSAO_JARVES,estudo:estudoOciosoStatus()}));
+// v218: marca o aviso de estudo novo como visto (idempotente; ateEm =
+// carimbo do estudo que a pagina mostrou, estudo mais novo fica pendente).
+app.post('/estudo/visto', limiteRequisicoes(30), (req,res)=>{ const r=marcarEstudoVisto((req.body||{}).ateEm); res.json({ok:true,versao:VERSAO_JARVES,estudo:r.estado}); });
 
 let _chatsAtivos=0; // v215: chat tem prioridade sobre tarefa de fundo
 app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
@@ -7139,11 +7171,13 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
     const _tEstudo=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     if(!imageBase64&&/o que (voce|vc|tu) estudou|teu estudo|seu estudo|estudo ocioso|esta estudando|ta estudando/.test(_tEstudo)){
       const e=estudoOciosoStatus();
+      if(e.avisoPendente)marcarEstudoVisto(e.avisoPendente.quando); // v218: perguntou e viu, nao avisa de novo
       const reply=e.ultimoResumo?('Estudei sozinha, Senhor Chefe: '+e.ultimoTema+' ('+e.feitosHoje+'/'+e.maxDia+' hoje).\n'+e.ultimoResumo+(e.fontes.length?'\nFontes: '+e.fontes.map(f=>f.url).join(' · '):'')):('Estudo ocioso ligado, Senhor Chefe: estudo sozinha quando tu fica 10 min sem me usar, no maximo '+e.maxDia+'/dia. Ainda nao fiz o primeiro estudo ('+e.feitosHoje+'/'+e.maxDia+' hoje). Fala "estuda agora" que eu faco um na hora.');
       return res.json({reply,ia:'local',provider:'local',fallback_used:false,latency_ms:Date.now()-inicio,estudo:e});
     }
     if(!imageBase64&&/^(jarves[, ]*)?estuda agora\b|estuda sozinha agora|faz um estudo agora/.test(_tEstudo)){
       const r=await estudarOcioso({forcado:true});
+      if(r.ok)marcarEstudoVisto(r.estado.ultimoEstudoConcluidoEm); // v218: viu o estudo na resposta, sem aviso repetido depois
       const reply=r.ok?('Estudei agora, Senhor Chefe: '+r.tema+'.\n'+r.resumo+'\nFontes: '+r.fontes.map(f=>f.url).join(' · ')+'\nGuardei na memoria. Hoje: '+r.estado.feitosHoje+'/'+r.estado.maxDia+'.'):('Nao estudei agora, Senhor Chefe: '+(r.motivo==='limite-do-dia'?'ja bati o teto de hoje ('+r.estado.feitosHoje+'/'+r.estado.maxDia+') pra nao queimar cota gratis':r.motivo==='intervalo'?'espera o intervalo de 30 min entre estudos (proximo: '+(r.proximoEm||'')+')':r.motivo)+'.');
       return res.json({reply,ia:'local',provider:'local',fallback_used:false,latency_ms:Date.now()-inicio,estudo:r.estado});
     }
@@ -7180,7 +7214,12 @@ app.post('/chat', limiteRequisicoes(30), async (req,res)=>{
     const reply = (body._semFontes?'⚠️ Não consegui pesquisar com fontes agora, Senhor Chefe (cota grátis da busca). Resposta sem fontes:\n\n':'') + textoIa;
     rememberEpisode({tipo:'conversa',resumo:'Senhor Chefe: '+(text||'[imagem]')+' | Jarves: '+reply.slice(0,500),importancia:3,fonte:'chat'},scope);
     addLog(`chat ${meta.provider}: ${text||'[imagem]'} -> ${reply.slice(0,120)}`);
-    res.json({reply,ia:meta.provider,provider:meta.provider,fallback_used:meta.fallback_used,latency_ms:meta.latency_ms});
+    // v218: estudo novo nao visto entra UMA vez no fim da resposta (se a
+    // pagina ainda nao avisou) e ja marca visto — nao repete depois.
+    let replyFinal=reply; const _avisoEstudo=estudoOciosoStatus().avisoPendente;
+    if(_avisoEstudo){ marcarEstudoVisto(_avisoEstudo.quando);
+      replyFinal=reply+'\n\n📚 Enquanto tu tava fora, estudei sozinha: '+_avisoEstudo.tema+'.\n'+_avisoEstudo.resumo+(_avisoEstudo.fontes.length?'\nFontes: '+_avisoEstudo.fontes.map(f=>f.url).join(' · '):''); }
+    res.json({reply:replyFinal,ia:meta.provider,provider:meta.provider,fallback_used:meta.fallback_used,latency_ms:meta.latency_ms,...(_avisoEstudo?{estudoAviso:{tema:_avisoEstudo.tema,quando:_avisoEstudo.quando}}:{})});
   }catch(e){ res.status(500).json({error:safeErrorMessage(e),provider:null,fallback_used:false,latency_ms:Date.now()-inicio}); }
 });
 // ===== v141: fila que trabalha de verdade, sem travar =====

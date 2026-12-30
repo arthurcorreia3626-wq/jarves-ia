@@ -48,6 +48,10 @@ export function estadoEstudoPadrao() {
     ativo: true, dia: '', feitosHoje: 0, total: 0,
     ultimoUsoEm: null, ultimoEstudoEm: null, proximoEm: null,
     ultimoTema: null, ultimoResumo: null, fontes: [], ultimoErro: null,
+    // v218: aviso unico de estudo novo. ultimoEstudoConcluidoEm = carimbo
+    // do ultimo estudo TERMINADO; estudoVistoEm = carimbo do ultimo estudo
+    // ja avisado/visto por ele (so anda pra frente, nunca volta).
+    ultimoEstudoConcluidoEm: null, estudoVistoEm: null, estudoVistoDecididoEm: null,
     estudando: false, atualizadoEm: null,
   };
 }
@@ -62,7 +66,26 @@ export function normalizarEstadoEstudo(bruto, agora = new Date()) {
   e.fontes = e.fontes.filter(f => f && f.url).slice(0, 5)
     .map(f => ({ titulo: sanitizePromptText(f.titulo || f.url, 160), url: String(f.url).slice(0, 500) }));
   e.estudando = !!e.estudando;
+  // v218 migracao: estudo da v217 nao tinha carimbo de conclusao; vale o
+  // carimbo da reserva daquele estudo (ultimoEstudoEm). Derivado aqui e
+  // gravado no proximo save, entao nao muda depois (falha seguinte nao
+  // reavisa estudo velho, porque falhar nao toca neste carimbo).
+  if (e.ultimoResumo && !e.ultimoEstudoConcluidoEm && e.ultimoEstudoEm) {
+    e.ultimoEstudoConcluidoEm = e.ultimoEstudoEm;
+  }
   return e;
+}
+
+// v218: ha estudo terminado que ele ainda nao viu? Devolve o aviso pronto
+// (tema/quando/resumo curto/fontes) ou null. Visto >= concluido = ja avisado.
+export function avisoPendenteEstudo(estado, agora = new Date()) {
+  const e = normalizarEstadoEstudo(estado, agora);
+  if (!e.ultimoResumo || !e.ultimoEstudoConcluidoEm) return null;
+  if (e.estudoVistoEm && String(e.estudoVistoEm) >= String(e.ultimoEstudoConcluidoEm)) return null;
+  return {
+    tema: e.ultimoTema, quando: e.ultimoEstudoConcluidoEm,
+    resumo: String(e.ultimoResumo).slice(0, 700), fontes: e.fontes,
+  };
 }
 
 // Decisao pura (testavel): pode estudar agora?
@@ -98,6 +121,10 @@ export function statusEstudo(estado, cfg = configEstudo(), agora = new Date()) {
     ultimoUsoEm: e.ultimoUsoEm, ultimoEstudoEm: e.ultimoEstudoEm, proximoEm: e.proximoEm,
     ultimoTema: e.ultimoTema, ultimoResumo: e.ultimoResumo, fontes: e.fontes,
     ultimoErro: e.ultimoErro,
+    // v218: aviso unico — estudo novo nao visto (null se ja viu) + carimbos.
+    ultimoEstudoConcluidoEm: e.ultimoEstudoConcluidoEm,
+    estudoVistoEm: e.estudoVistoEm, estudoVistoDecididoEm: e.estudoVistoDecididoEm,
+    avisoPendente: avisoPendenteEstudo(e, agora),
     regra: 'Estuda so ociosa (sem uso ha ' + cfg.ociosoMin + ' min, sem chat/tarefa), no maximo ' + cfg.maxDia + '/dia e a cada ' + cfg.intervaloMin + ' min, fontes gratis. Render Free dorme sem trafego: estudo roda enquanto o servidor estiver acordado, nao 24h continuo.',
   };
 }

@@ -316,12 +316,30 @@ export function concluirEstudoOcioso({tema,resumo,fontes}={}){
   e.ultimoResumo=sanitizePromptText(resumo||'',1200).trim()||null;
   e.fontes=(Array.isArray(fontes)?fontes:[]).filter(f=>f&&f.url).slice(0,5)
     .map(f=>({titulo:sanitizePromptText(f.titulo||f.url,160),url:String(f.url).slice(0,500)}));
-  e.ultimoErro=null; e.atualizadoEm=agora.toISOString(); d.estudoOcioso=e;
+  e.ultimoErro=null; e.atualizadoEm=agora.toISOString();
+  e.ultimoEstudoConcluidoEm=agora.toISOString(); // v218: estudo novo nasce nao visto (aviso pendente ate ele voltar)
+  d.estudoOcioso=e;
   if(e.ultimoResumo){
     upsertSemantic(d,{chave:'estudo ocioso '+e.ultimoTema,valor:'Estudei sozinha ('+e.ultimoTema+'): '+e.ultimoResumo,fonte:'estudo-ocioso',confianca:0.75});
     addEpisode(d,{tipo:'evento',resumo:'Estudo ocioso sobre '+e.ultimoTema+': '+e.ultimoResumo.slice(0,500),importancia:3,fonte:'estudo-ocioso',tags:['estudo','ocioso']});
   }
   save(d); return {ok:true,estado:statusEstudo(e,configEstudo(),agora)};
+}
+// v218: marca o estudo como visto/avisado (idempotente, so anda pra
+// frente). ateEm = carimbo do estudo que ele viu; estudo mais novo que
+// chegou depois continua pendente. Sem ateEm, marca o ultimo concluido.
+// Nao mexe em atualizadoEm de proposito: a decisao tem carimbo proprio
+// (estudoVistoDecididoEm) e o merge resolve pelo maior estudoVistoEm.
+export function marcarEstudoVisto(ateEm){
+  const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
+  const concluido=String(e.ultimoEstudoConcluidoEm||'');
+  let alvo=String(ateEm||concluido);
+  if(concluido&&alvo>concluido)alvo=concluido; // nao marca visto estudo que ainda nao terminou
+  if(alvo&&(!e.estudoVistoEm||alvo>String(e.estudoVistoEm))){
+    e.estudoVistoEm=alvo; e.estudoVistoDecididoEm=agora.toISOString();
+    d.estudoOcioso=e; save(d);
+  }
+  return {ok:true,estado:statusEstudo(e,configEstudo(),agora)};
 }
 export function falharEstudoOcioso(erro){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
@@ -619,6 +637,22 @@ function juntarMemoria(local,remota){
     const base=String(er.atualizadoEm||'')>String(el.atualizadoEm||'')?er:el;
     if(el.dia===er.dia)base.feitosHoje=Math.max(el.feitosHoje,er.feitosHoje);
     base.total=Math.max(el.total,er.total); base.estudando=false; // processo novo: ninguem esta estudando
+    // v218 aviso unico: estudo concluido mais novo vence dos dois lados
+    // (copia antiga nao apaga aviso pendente mais novo — ex.: uso local
+    // depois do estudo do banco nao esconde o estudo) e estudoVistoEm e
+    // o maior dos dois (copia antiga nao ressuscita aviso ja visto;
+    // decisao mais nova de visto cobre o estudo mais novo).
+    const _concL=String(el.ultimoEstudoConcluidoEm||''), _concR=String(er.ultimoEstudoConcluidoEm||'');
+    const _donoEstudo=_concR>_concL?er:el;
+    if(_donoEstudo!==base&&_donoEstudo.ultimoResumo){
+      base.ultimoTema=_donoEstudo.ultimoTema; base.ultimoResumo=_donoEstudo.ultimoResumo;
+      base.fontes=_donoEstudo.fontes; base.ultimoEstudoConcluidoEm=_donoEstudo.ultimoEstudoConcluidoEm;
+    }
+    if(String(er.ultimoEstudoEm||'')>String(base.ultimoEstudoEm||''))base.ultimoEstudoEm=er.ultimoEstudoEm;
+    const _vistoL=String(el.estudoVistoEm||''), _vistoR=String(er.estudoVistoEm||'');
+    base.estudoVistoEm=(_vistoR>_vistoL?_vistoR:_vistoL)||null;
+    const _decL=String(el.estudoVistoDecididoEm||''), _decR=String(er.estudoVistoDecididoEm||'');
+    base.estudoVistoDecididoEm=(_decR>_decL?_decR:_decL)||null;
     d.estudoOcioso=base;
   }
   // v140: campo novo que so existe no banco nao some no merge (casa, contas,
