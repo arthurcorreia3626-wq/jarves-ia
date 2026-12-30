@@ -133,6 +133,10 @@ public class PonteAudio {
             public void run() {
                 try { if (reconhecedor != null) reconhecedor.stopListening(); }
                 catch (Exception ignored) {}
+                // v227: "parar" para tambem a voz nativa falando,
+                // nao so o reconhecedor de voz.
+                try { if (vozNativa != null) vozNativa.stop(); }
+                catch (Exception ignored) {}
             }
         });
         return "ok";
@@ -177,7 +181,8 @@ public class PonteAudio {
 
     private void falarAgora(String texto) {
         try {
-            vozNativa.speak(texto, TextToSpeech.QUEUE_ADD, null, "jarves-v130");
+            vozNativa.speak(texto, TextToSpeech.QUEUE_ADD, null,
+                        "jarves-v227-" + System.currentTimeMillis());
         } catch (Exception ignored) {}
     }
 

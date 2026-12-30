@@ -1,4 +1,4 @@
-# JARVES 3.0 — Etapa 1: Auditoria atualizada (2026-12-30, v226) + Etapa 3 (qualidade gráfica)
+# JARVES 3.0 — Auditoria atualizada (2026-12-30, v228: APK v227 alinhado)
 
 Aparelho: Samsung Galaxy A07, 4GB RAM. Só grátis/open-source. Nada removido,
 nada fingido, sem senha/chave/pagamento/movimentar dinheiro.
@@ -18,7 +18,7 @@ desempenho/auditoria, não fecha o núcleo).
 | 3D / Holograma | Canvas 2D + modelos/peças reais nomeadas, explodir/montar, giro com volume, foto fotorealista em cenas; pausa com `document.hidden`; antes FPS fixo ~20 parado/60 no toque, 42 partículas do palco + 26 do projetor, `shadowBlur` em 9 pontos, canvas sempre 1x. | Custo fixo no A07 4GB; sombra/blur caros; sem modo leve nem modo bonito. | **v226:** comando `qualidade economica/equilibrada/alta` (padrão Equilibrada = comportamento anterior), guardado no aparelho e aplicado na hora: partículas 10/42/80 (projetor 8/26/48), FPS parado 10/20/30 e no toque 30/60/60, resolução do canvas 0,66x/1x/até 1,5x, `shadowBlur` zerado na Econômica e 1,6x na Alta, blur/sombras CSS desligados na Econômica e reforçados na Alta. Falta ele confirmar no A07. |
 | Voz | Voz masculina neural pt-BR Antonio no servidor (msedge-tts) + fallback voz do aparelho; escuta "Jarves" com a página aberta. | Ele disse não ouvir áudio nenhum no aparelho (29/12); frase nova sem cache espera segundos e a rota grátis às vezes falha. | Não anunciar voz pronta sem ele ouvir no A07. Manter fallback e medir tempo real; APK/permissões dependem do teste dele. |
 | Memória | Memória contínua (episódios/preferências/correções) com sync aparelho↔servidor e restauração após restart do Render (v219); resultado entregue uma vez (v220); lápides que não ressuscitam (v211–v216). Persistência externa **não** configurada: health `local-degradado`. | Sem banco permanente, restart do Render apaga o servidor e depende da cópia do aparelho sincronizar ao abrir. | Banco só com `JARVES_DB_URL`/`JARVES_DB_TOKEN` dele no Render. Até lá, dizer o limite sem fingir permanência. |
-| Android | APK real **v176** baixável em `/jarves.apk` (bolinha, ler tela, assistente, escuta, alarme, casa, segurança); PWA instalada no aparelho dele. `/auditoria` dizia "APK v173" (velho). | APK atrás da página (v226) e **sem teste/instalação confirmados no A07**; bolinha sobre outros apps/ler tela dependem de permissões dele. | **v226:** `/auditoria` corrigido pra v176. Falta ele instalar/testar o APK v176 com permissões e "testa celular". |
+| Android | APK real **v227** baixável em `/jarves.apk` (bolinha, ler tela, assistente, escuta, alarme, casa, segurança); PWA instalada no aparelho dele. `/auditoria` dizia "APK v173" (velho). | APK v227 alinhado com a página (v228) e **sem teste/instalação confirmados no A07**; bolinha sobre outros apps/ler tela dependem de permissões dele. | **v228:** APK recompilado v227 (versionCode 227, assinado/verificado), versões internas reais, pararAudio para a voz nativa, textos v173→v227. Falta ele instalar/testar o APK v227 com permissões e "testa celular". |
 | Backend | Node ESM/Express, `index.js` ~7.475 linhas; rate-limit, mesma origem, bloqueio financeiro e confirmação Google no servidor; vigilâncias máx. 5 ativas/4 conferências-dia (v223–v225); health/auditoria/diagnóstico sem segredo. Google aguardando client no Render; câmeras Mibo sem vínculo real. | Monolito grande; Google/Groq/banco aguardando valores só no Render; câmera exige app oficial/QR/senha Wi-Fi dele. | Nada de senha/chave no chat: valores só no Render/tela oficial. Câmeras só pelo Mibo oficial. Etapas restantes do Master por fatias testadas. |
 
 ## O que entrou nesta fatia (v226)
@@ -32,7 +32,7 @@ desempenho/auditoria, não fecha o núcleo).
 
 ## Falta honesto (decisão: NÃO PRONTO)
 
-APK v176 instalado/testado no A07 (permissões, "testa celular"); voz ouvida
+APK v227 instalado/testado no A07 (permissões, "testa celular"); voz ouvida
 no aparelho; qualidade/holograma confirmados por ele no A07; banco
 permanente, Groq e Google com valores só no Render; câmeras vinculadas no
 Mibo oficial; etapas restantes do Prompt Master. Percentual ~46/100.

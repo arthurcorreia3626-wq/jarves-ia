@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
         observarRede();
         AvisoTarefasReceiver.agendar(this);
         if (!temInternet()) mostrarAviso("📴 Sem internet, Senhor Chefe. Abro o guardado e reconecto quando voltar.");
-        web.loadUrl("https://jarves-ia.onrender.com/?app=v173&t=" + System.currentTimeMillis());
+        web.loadUrl("https://jarves-ia.onrender.com/?app=v227&t=" + System.currentTimeMillis());
 
         if (Build.VERSION.SDK_INT >= 23) {
             String[] perms = Build.VERSION.SDK_INT >= 33

@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.app.role.RoleManager;
 import android.provider.Settings;
@@ -41,7 +42,17 @@ public class PonteAlarme {
     }
 
     @JavascriptInterface
-    public String versaoApp() { return "v173"; }
+    public String versaoApp() {
+        // v227: versao real do pacote instalado, nunca fixa no codigo
+        // (antes retornava "v173" com o APK ja na v176 e o "testa celular"
+        // comparava com um numero velho).
+        try {
+            PackageInfo info = ctx.getPackageManager()
+                    .getPackageInfo(ctx.getPackageName(), 0);
+            if (info.versionName != null) return info.versionName;
+        } catch (Exception ignored) {}
+        return "v227";
+    }
 
     @JavascriptInterface
     public String ehAssistentePadrao() {
