@@ -161,31 +161,6 @@ export function respostaRapida(texto, opcoes = {}) {
     const p = horaSaoPaulo(agora);
     return { tipo: 'data', reply: 'Hoje é ' + p.weekday + ', ' + p.day + '/' + p.month + '/' + p.year + ', Senhor Chefe.' };
   }
-  // v231: fato estavel conhecido responde local na hora (teste v229:
-  // capital do Japao 2,67s e piada 2,62s no Gemini). So fato que nao
-  // muda; cargo/preco/taxa atual continua pesquisando com fontes.
-  const CAPITAIS = { brasil: 'Brasília', japao: 'Tóquio', portugal: 'Lisboa', argentina: 'Buenos Aires', franca: 'Paris', italia: 'Roma', espanha: 'Madri', alemanha: 'Berlim', inglaterra: 'Londres', 'estados unidos': 'Washington', eua: 'Washington', china: 'Pequim', russia: 'Moscou', mexico: 'Cidade do México', chile: 'Santiago', peru: 'Lima', colombia: 'Bogotá', uruguai: 'Montevidéu', paraguai: 'Assunção', bolivia: 'Sucre', venezuela: 'Caracas', canada: 'Ottawa', australia: 'Camberra', india: 'Nova Délhi', coreia: 'Seul', 'coreia do sul': 'Seul' };
-  const cap = /^(jarves[, ]*)?(qual (e )?a )?capital d[oea]s? ([a-z ]+)$/.exec(t);
-  if (cap && CAPITAIS[cap[4].trim()]) {
-    const pais = cap[4].trim();
-    return { tipo: 'fato-estavel', reply: 'A capital de ' + pais + ' é ' + CAPITAIS[pais] + ', Senhor Chefe.' };
-  }
-  if (/^(jarves[, ]*)?(conta |me conta |manda )?(uma )?piada( ai)?$/.test(t)) {
-    const PIADAS = [
-      'Por que o livro de matemática se suicidou? Porque tinha muitos problemas, Senhor Chefe.',
-      'O que o pato falou pra pata? Vem quá, Senhor Chefe.',
-      'Por que a vaca foi pro espaço? Pra ver a Via Láctea, Senhor Chefe.',
-      'Qual é o contrário de volátil? Vem cá sobrinho, Senhor Chefe.',
-      'Por que o jacaré tirou o filho da escola? Porque ele réptil de ano, Senhor Chefe.',
-      'O que um tomate foi fazer no banco? Tirar extrato, Senhor Chefe.',
-      'Por que o computador foi ao médico? Porque estava com vírus, Senhor Chefe.',
-    ];
-    const dia = Math.floor(agora.getTime() / 86400000);
-    return { tipo: 'piada', reply: PIADAS[dia % PIADAS.length] };
-  }
-  if (/^(jarves[, ]*)?por ?que o ceu e azul$/.test(t)) {
-    return { tipo: 'fato-estavel', reply: 'Porque a luz do Sol bate no ar e espalha mais a cor azul que as outras, Senhor Chefe — por isso o céu parece azul.' };
-  }
   return null;
 }
 

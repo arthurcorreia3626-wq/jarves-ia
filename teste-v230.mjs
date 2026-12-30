@@ -31,8 +31,7 @@ confere('continuação sem contexto vai pro Gemini', respostaRapida('e isso veze
 confere('saudação local sem frase-muleta', /Senhor Chefe/.test(respostaRapida('oi jarves')?.reply || '') && !/próximo passo/.test(respostaRapida('oi jarves').reply));
 confere('obrigado local', respostaRapida('obrigado jarves')?.tipo === 'agradecimento');
 confere('hora local', /\d{2}:\d{2}/.test(respostaRapida('que horas são?')?.reply || ''));
-confere('capital estavel local v231', /Brasília/.test(respostaRapida('qual a capital do Brasil?')?.reply || ''));
-confere('fato atual nao e sequestrado', respostaRapida('qual a taxa da Shopee hoje?') === null);
+confere('pergunta de fato não é sequestrada', respostaRapida('qual a capital do Brasil?') === null);
 confere('pedido de criação não é sequestrado', respostaRapida('cria uma frase de venda pra esponja') === null);
 
 // --- unidade: anti-repetição ---
@@ -71,7 +70,7 @@ try {
   let health = null;
   for (let i = 0; i < 60; i++) { try { const h = await fetch(`http://127.0.0.1:${porta}/health`);
     if (h.ok) { health = await h.json(); break; } } catch {} await espera(200); }
-  confere('health v231', health?.versao === 'v231', JSON.stringify(health?.versao));
+  confere('health v230', health?.versao === 'v230', JSON.stringify(health?.versao));
 
   const chat = async text => { const t0 = Date.now();
     const r = await (await fetch(`http://127.0.0.1:${porta}/chat`,
@@ -95,16 +94,16 @@ try {
   confere('latency_ms honesto presente', typeof comum.latency_ms === 'number' && comum.latency_ms >= 0);
 
   const conexoes = await (await fetch(`http://127.0.0.1:${porta}/conexoes`)).json();
-  confere('comando antigo: /conexoes v230 24 apps', conexoes.versao === 'v231' && conexoes.total === 24);
+  confere('comando antigo: /conexoes v230 24 apps', conexoes.versao === 'v230' && conexoes.total === 24);
   const auditoria = await (await fetch(`http://127.0.0.1:${porta}/auditoria`)).json();
-  confere('/auditoria v231 com item velocidade', auditoria.versao === 'v231' && JSON.stringify(auditoria.checklist.feito).includes('v230'));
+  confere('/auditoria v230 com item velocidade', auditoria.versao === 'v230' && JSON.stringify(auditoria.checklist.feito).includes('v230'));
 
   const pagina = await (await fetch(`http://127.0.0.1:${porta}/`)).text();
   const script = pagina.split('<script>')[1].split('</script>')[0];
   const scriptFile = path.join(dir, 'pagina.js');
   fs.writeFileSync(scriptFile, script);
   confere('sintaxe do script da página', spawnSync('node', ['--check', scriptFile]).status === 0);
-  confere('página v231', pagina.includes("const VERSAO_JARVES='v231'"));
+  confere('página v230', pagina.includes("const VERSAO_JARVES='v230'"));
 } finally {
   filho.kill(); mock.close();
 }
