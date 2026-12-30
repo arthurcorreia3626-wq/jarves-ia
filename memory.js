@@ -402,6 +402,148 @@ export function marcarResultadosVistos(ateEm){
   const nao=resultadosNaoVistos();
   return {ok:true,resultadosVistosEm:String(d.resultadosVistosEm||''),naoVistos:nao.quantidade};
 }
+
+// v223: VIGILANCIA ("fica de olho em X") — nucleo tarefas sozinha +
+// resultado entregue, copiando o monitoramento do Muse: confere de 6 em
+// 6h (max 4 conferencias/vigilancia/dia pra nao queimar cota gratis),
+// SILENCIO se nao mudou (so carimbo), e se mudou cria resultado nao visto
+// (mecanismo v220) pra avisar UMA vez quando ele voltar. Primeira
+// conferencia guarda a "foto" inicial sem aviso. Falha/sem fontes nao
+// inventa mudanca nem apaga o ultimo resumo. Removida ganha lapide com
+// carimbo: merge do banco permanente nao ressuscita copia antiga; pedir
+// de novo depois da lapide recria. Sem banco permanente e sem sync com o
+// aparelho nesta fatia: reinicio do Render sem banco perde a vigilancia
+// (limite honesto registrado; banco permanente preserva pelo merge).
+export const VIGILANCIA_MAX_ATIVAS=5;
+export const VIGILANCIA_INTERVALO_MS=6*3600*1000;
+export const VIGILANCIA_MAX_DIA=4;
+function chaveVigilancia(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().slice(0,300); }
+function diaSP(agora){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(agora); }catch(e){ return agora.toISOString().slice(0,10); } }
+function normalizarVigilancia(v,agora){
+  if(!v||typeof v!=='object')return null;
+  const assunto=String(v.assunto||'').trim().slice(0,300); if(!assunto)return null;
+  const dia=diaSP(agora);
+  return { id:String(v.id||('vig-'+chaveVigilancia(assunto).replace(/ /g,'-').slice(0,60))),
+    assunto, chave:chaveVigilancia(assunto),
+    criadaEm:carimboOk(v.criadaEm)||agora.toISOString(),
+    atualizadaEm:carimboOk(v.atualizadaEm)||carimboOk(v.criadaEm)||agora.toISOString(),
+    ultimaConferenciaEm:carimboOk(v.ultimaConferenciaEm)||null,
+    proximaConferenciaEm:carimboOk(v.proximaConferenciaEm)||new Date(agora.getTime()+VIGILANCIA_INTERVALO_MS).toISOString(),
+    ultimoResumo:String(v.ultimoResumo||'').slice(0,2000),
+    fontes:(Array.isArray(v.fontes)?v.fontes:[]).filter(f=>f&&f.url).slice(0,5).map(f=>({titulo:String(f.titulo||'').slice(0,200),url:String(f.url).slice(0,500)})),
+    diaConferencias:String(v.diaConferencias||''),
+    conferenciasDia:(String(v.diaConferencias||'')===dia)?Math.max(0,Math.min(99,Number(v.conferenciasDia)||0)):0,
+    ultimaFalhaEm:carimboOk(v.ultimaFalhaEm)||null,
+    ultimoErro:String(v.ultimoErro||'').slice(0,240) };
+}
+function vigilanciasDe(d,agora){
+  const lista=(Array.isArray(d.vigilancias)?d.vigilancias:[]).map(v=>normalizarVigilancia(v,agora)).filter(Boolean);
+  const vistas=new Set(); const unicas=[];
+  for(const v of lista){ if(vistas.has(v.chave))continue; vistas.add(v.chave); unicas.push(v); }
+  return unicas.slice(0,VIGILANCIA_MAX_ATIVAS);
+}
+export function listarVigilancias(){ const agora=new Date(); return vigilanciasDe(load(),agora); }
+export function criarVigilancia(assunto){
+  const d=load(); const agora=new Date();
+  const limpo=String(assunto||'').trim().replace(/\s+/g,' ').slice(0,300);
+  if(limpo.length<3)return {ok:false,motivo:'assunto-curto',vigilancias:vigilanciasDe(d,agora)};
+  const chave=chaveVigilancia(limpo);
+  const lista=vigilanciasDe(d,agora);
+  const existente=lista.find(v=>v.chave===chave);
+  if(existente)return {ok:false,motivo:'duplicada',vigilancia:existente,vigilancias:lista};
+  if(lista.length>=VIGILANCIA_MAX_ATIVAS)return {ok:false,motivo:'teto',vigilancias:lista};
+  const nova=normalizarVigilancia({id:'vig-'+agora.getTime().toString(36)+Math.random().toString(36).slice(2,7),
+    assunto:limpo,criadaEm:agora.toISOString(),atualizadaEm:agora.toISOString(),
+    proximaConferenciaEm:new Date(agora.getTime()+VIGILANCIA_INTERVALO_MS).toISOString()},agora);
+  lista.push(nova); d.vigilancias=lista;
+  // pedir de novo vence lapide antiga da mesma vigilancia
+  if(Array.isArray(d.vigilanciasApagadas))d.vigilanciasApagadas=d.vigilanciasApagadas.filter(e=>!(e&&e.chave===chave));
+  save(d); return {ok:true,vigilancia:nova,vigilancias:lista};
+}
+export function removerVigilancia(alvo){
+  const d=load(); const agora=new Date(); const lista=vigilanciasDe(d,agora);
+  const texto=String(alvo||'').trim(); const num=/^\d+$/.test(texto)?parseInt(texto,10):0;
+  let idx=-1;
+  if(num>=1&&num<=lista.length)idx=num-1;
+  else { const k=chaveVigilancia(texto);
+    idx=lista.findIndex(v=>v.chave===k);
+    if(idx<0&&k.length>=3)idx=lista.findIndex(v=>v.chave.includes(k)||k.includes(v.chave)); }
+  if(idx<0)return {ok:false,motivo:'nao-achei',vigilancias:lista};
+  const removida=lista[idx]; lista.splice(idx,1); d.vigilancias=lista;
+  registrarLapide(d,'vigilanciasApagadas',removida.chave,{id:removida.id},agora.toISOString());
+  save(d); return {ok:true,removida,vigilancias:lista};
+}
+// Comparacao relevante: normaliza caixa/acento/pontuacao/espacos e URL;
+// numero/preco/data diferente = mudou (mesmo em texto parecido); texto
+// reescrito com as mesmas palavras-chave/numero = sem novidade (silencio).
+export function normalizarResumoVigilancia(x){
+  return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/https?:\/\/\S+/g,' ').replace(/(\d),(\d)/g,'$1.$2')
+    .replace(/[^a-z0-9.% ]/g,' ').replace(/(?<![0-9])\.|\.(?![0-9])/g,' ').replace(/\s+/g,' ').trim(); // ponto final nao finge mudanca; decimal fica
+}
+const _paradasVig=new Set('a o e de do da dos das em no na nos nas um uma uns umas que com por para pra se ao aos as os foi ser esta estao sao como mais muito ja hoje agora senhor chefe'.split(' '));
+function tokensVig(x){ return new Set(normalizarResumoVigilancia(x).split(' ').filter(t=>t&&!_paradasVig.has(t))); }
+function numerosVig(x){ return new Set((normalizarResumoVigilancia(x).match(/\d+(?:\.\d+)?%?/g)||[])); }
+export function compararResumosVigilancia(anterior,novo){
+  const a=normalizarResumoVigilancia(anterior), b=normalizarResumoVigilancia(novo);
+  if(!a)return {mudou:false,primeira:true,similaridade:0};
+  if(a===b)return {mudou:false,primeira:false,similaridade:1};
+  const na=numerosVig(anterior), nb=numerosVig(novo);
+  const numerosIguais=na.size===nb.size&&[...na].every(n=>nb.has(n));
+  if((na.size||nb.size)&&!numerosIguais)return {mudou:true,primeira:false,similaridade:0,motivo:'numero-mudou'};
+  const ta=tokensVig(anterior), tb=tokensVig(novo);
+  if(!ta.size||!tb.size)return {mudou:a!==b,primeira:false,similaridade:0};
+  const inter=[...ta].filter(t=>tb.has(t)).length;
+  const similaridade=inter/Math.max(ta.size,tb.size);
+  const contido=inter===Math.min(ta.size,tb.size);
+  return {mudou:!(similaridade>=0.88||contido),primeira:false,similaridade};
+}
+function acharVigilancia(d,id,agora){ const lista=vigilanciasDe(d,agora); return {lista,alvo:lista.find(v=>v.id===id)||null}; }
+export function concluirConferenciaVigilancia(id,{resumo,fontes}={}){
+  const d=load(); const agora=new Date(); const {lista,alvo}=acharVigilancia(d,id,agora);
+  if(!alvo)return {ok:false,motivo:'sumiu'};
+  const texto=String(resumo||'').trim().slice(0,2000);
+  const fontesOk=(Array.isArray(fontes)?fontes:[]).filter(f=>f&&f.url).slice(0,5)
+    .map(f=>({titulo:String(f.titulo||'').slice(0,200),url:String(f.url).slice(0,500)}));
+  if(!texto||!fontesOk.length)return falharConferenciaVigilancia(id,'pesquisa sem fontes confirmadas');
+  const cmp=compararResumosVigilancia(alvo.ultimoResumo,texto);
+  alvo.ultimaConferenciaEm=agora.toISOString(); alvo.atualizadaEm=agora.toISOString();
+  alvo.proximaConferenciaEm=new Date(agora.getTime()+VIGILANCIA_INTERVALO_MS).toISOString();
+  alvo.diaConferencias=diaSP(agora); alvo.conferenciasDia=(alvo.conferenciasDia||0)+1;
+  alvo.ultimaFalhaEm=null; alvo.ultimoErro='';
+  let resultadoAt=null;
+  if(cmp.primeira||cmp.mudou){ alvo.ultimoResumo=texto; alvo.fontes=fontesOk; }
+  if(cmp.mudou){
+    if(!Array.isArray(d.results))d.results=[];
+    // at sempre depois do visto atual: mudanca nova nunca nasce vista
+    let atMs=agora.getTime(); const vistoMs=Date.parse(d.resultadosVistosEm||'');
+    if(Number.isFinite(vistoMs)&&atMs<=vistoMs)atMs=vistoMs+1;
+    resultadoAt=new Date(atMs).toISOString();
+    d.results.push({item:'Vigilância: '+alvo.assunto,
+      result:'👁️ Mudou em '+alvo.assunto+': '+texto+'\nFontes: '+fontesOk.map(f=>f.url).join(' · '),
+      at:resultadoAt,id:'vig-'+alvo.id+'-'+atMs.toString(36)});
+    if(d.results.length>60)d.results=d.results.slice(-60);
+  }
+  d.vigilancias=lista; save(d);
+  return {ok:true,mudou:cmp.mudou,primeira:cmp.primeira,similaridade:cmp.similaridade,vigilancia:alvo,resultadoAt};
+}
+export function falharConferenciaVigilancia(id,erro){
+  const d=load(); const agora=new Date(); const {lista,alvo}=acharVigilancia(d,id,agora);
+  if(!alvo)return {ok:false,motivo:'sumiu'};
+  alvo.ultimaConferenciaEm=agora.toISOString(); alvo.atualizadaEm=agora.toISOString();
+  alvo.proximaConferenciaEm=new Date(agora.getTime()+VIGILANCIA_INTERVALO_MS).toISOString();
+  alvo.diaConferencias=diaSP(agora); alvo.conferenciasDia=(alvo.conferenciasDia||0)+1;
+  alvo.ultimaFalhaEm=agora.toISOString(); alvo.ultimoErro=sanitizePromptText(erro||'falhou',240);
+  // ultimoResumo/fontes ficam intactos: falha nao inventa mudanca
+  d.vigilancias=lista; save(d);
+  return {ok:false,motivo:'falha',vigilancia:alvo};
+}
+export function vigilanciasDevidas(){
+  const agora=new Date();
+  return vigilanciasDe(load(),agora).filter(v=>Date.parse(v.proximaConferenciaEm||'')<=agora.getTime()
+    &&(v.conferenciasDia||0)<VIGILANCIA_MAX_DIA);
+}
+
 export function falharEstudoOcioso(erro,autoteste){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
   e.estudando=false; e.ultimoErro=sanitizePromptText(erro||'falhou',240); e.atualizadoEm=agora.toISOString();
@@ -719,6 +861,23 @@ function juntarMemoria(local,remota){
     const _decL=String(el.estudoVistoDecididoEm||''), _decR=String(er.estudoVistoDecididoEm||'');
     base.estudoVistoDecididoEm=(_decR>_decL?_decR:_decL)||null;
     d.estudoOcioso=base;
+  }
+
+  // v223: vigilancias do banco: lapide mais nova que a copia vence
+  // (removida nao ressuscita), copia mais nova por chave vence, recriada
+  // depois da lapide fica e a lapide vencida sai. Teto de 5 ativas.
+  for(const e of (remota.vigilanciasApagadas||[])){ if(e&&e.chave)registrarLapide(d,'vigilanciasApagadas',e.chave,{id:e.id},e.at); }
+  { const _agoraMerge=new Date();
+    let _vigs=vigilanciasDe(d,_agoraMerge);
+    for(const bruto of (remota.vigilancias||[])){
+      const rv=normalizarVigilancia(bruto,_agoraMerge); if(!rv)continue;
+      const ex=_vigs.find(v=>v.chave===rv.chave);
+      if(!ex)_vigs.push(rv);
+      else if(String(rv.atualizadaEm||'')>String(ex.atualizadaEm||''))_vigs[_vigs.indexOf(ex)]=rv;
+    }
+    _vigs=_vigs.filter(v=>!(d.vigilanciasApagadas||[]).some(e=>e&&e.chave===v.chave&&e.at&&e.at>=String(v.atualizadaEm||v.criadaEm||'')));
+    if(Array.isArray(d.vigilanciasApagadas))d.vigilanciasApagadas=d.vigilanciasApagadas.filter(e=>!(e&&e.at&&_vigs.some(v=>v.chave===e.chave&&String(v.atualizadaEm||v.criadaEm||'')>e.at)));
+    d.vigilancias=_vigs.slice(0,VIGILANCIA_MAX_ATIVAS);
   }
   // v220: visto de resultado e o maior dos dois lados — copia antiga do
   // banco nao ressuscita aviso ja visto nem apaga visto mais novo local.
