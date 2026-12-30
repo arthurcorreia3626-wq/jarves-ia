@@ -1,4 +1,4 @@
-// v226: Prompt Master etapas 1+3 — modos de qualidade grafica reais
+// v227: Prompt Master etapas 1+3 — modos de qualidade grafica reais
 // (Economica/Equilibrada/Alta) no chat da pagina, guardados no aparelho,
 // controlando particulas/FPS/resolucao/sombras/blur; servidor honesto;
 // auditoria atualizada. Inclui a v225 (vigilancia sem estourar o tempo).
@@ -22,10 +22,10 @@ const mockGemini = http.createServer((req, res) => {
 });
 await new Promise(r => mockGemini.listen(0, '127.0.0.1', r));
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarves-v226-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarves-v227-'));
 const memFile = path.join(dir, 'mem.json');
 fs.writeFileSync(memFile, JSON.stringify({ facts: [], pending: [], logs: [], versaoMemoria: 1 }));
-const porta = 18726;
+const porta = 18727;
 const filho = spawn('node', ['index.js'], {
   cwd: new URL('.', import.meta.url).pathname,
   env: { ...process.env, PORT: String(porta), GEMINI_API_KEY: 'teste', GROQ_API_KEY: '',
@@ -38,7 +38,7 @@ const chat = async text => (await fetch(`http://127.0.0.1:${porta}/chat`, { meth
 try {
   let health = null;
   for (let i = 0; i < 60; i++) { try { const h = await fetch(`http://127.0.0.1:${porta}/health`); if (h.ok) { health = await h.json(); break; } } catch {} await espera(200); }
-  confere('health v226', health?.versao === 'v226', JSON.stringify(health?.versao));
+  confere('health v227', health?.versao === 'v227', JSON.stringify(health?.versao));
   confere('criador no health', /Arthur Correia Pereira/.test(health?.criador || ''));
 
   const pagina = await (await fetch(`http://127.0.0.1:${porta}/`)).text();
@@ -46,7 +46,7 @@ try {
   const scriptFile = path.join(dir, 'pagina.js');
   fs.writeFileSync(scriptFile, script);
   confere('sintaxe do script da pagina', spawnSync('node', ['--check', scriptFile]).status === 0);
-  confere('pagina na mesma versao do servidor', pagina.includes("const VERSAO_JARVES='v226'"));
+  confere('pagina na mesma versao do servidor', pagina.includes("const VERSAO_JARVES='v227'"));
 
   // fiacao real no canvas/CSS
   confere('particulas do palco pelo modo', pagina.includes('i<jarvesQualidade.particulas;i++') && !pagina.includes('i<42;i++'));
@@ -98,8 +98,8 @@ try {
   confere('servidor nao sequestra qualidade comum', !/Qualidade gráfica, Senhor Chefe/.test(sComum.reply || ''), String(sComum.reply || '').slice(0, 120));
 
   const aud = await (await fetch(`http://127.0.0.1:${porta}/auditoria`)).json();
-  confere('/auditoria v226 etapas 1+3 APK v176', aud.versao === 'v226' && /etapas 1\+3/.test(aud.etapa) && aud.inventario.apkReal === 'v176' && !!aud.qualidadeGrafica);
+  confere('/auditoria v227 etapas 1+3 APK v176', aud.versao === 'v227' && /etapas 1\+3/.test(aud.etapa) && aud.inventario.apkReal === 'v176' && !!aud.qualidadeGrafica);
 } finally { filho.kill('SIGKILL'); mockGemini.close(); }
 
-console.log(`teste-v226: ${total - falhas}/${total}`);
+console.log(`teste-v227: ${total - falhas}/${total}`);
 process.exit(falhas ? 1 : 0);
