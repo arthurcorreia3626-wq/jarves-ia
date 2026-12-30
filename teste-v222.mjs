@@ -139,7 +139,7 @@ try {
               { item: 'hashtags da loja', result: '#achadinhos', at: T2 }],
     resultadosVistosEm: T1,
   }));
-  confere('health v225', s.health?.versao === 'v225', JSON.stringify(s.health?.versao));
+  confere('health v226', s.health?.versao === 'v226', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   const script = pagina.split('<script>')[1].split('</script>')[0];
   const scriptFile = path.join(dir, 'pagina.js'); fs.writeFileSync(scriptFile, script);
