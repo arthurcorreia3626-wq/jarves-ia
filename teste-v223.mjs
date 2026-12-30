@@ -49,7 +49,7 @@ async function subir(memInicial, envExtra = {}) {
     cwd: new URL('.', import.meta.url).pathname,
     env: { ...process.env, PORT: String(porta), GEMINI_API_KEY: 'teste', GROQ_API_KEY: '',
       GEMINI_API_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
-      JARVES_MEMORY_FILE: memFile, JARVES_DB_URL: '', JARVES_DB_TOKEN: '', ...envExtra },
+      JARVES_MEMORY_FILE: memFile, JARVES_DB_URL: '', JARVES_DB_TOKEN: '', JARVES_NEWS_BASE_URL: 'http://127.0.0.1:9/rss/search', ...envExtra }, // v224: noticias fora, sem-fontes deterministico
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let saida = ''; filho.stdout.on('data', d => saida += d); filho.stderr.on('data', d => saida += d);
@@ -70,7 +70,7 @@ const memBase = extra => ({ facts: [], pending: [], logs: [], versaoMemoria: 1, 
 try {
   // A) criar/listar/duplicada/conferir/teto/para de vigiar
   let s = await subir(memBase({}));
-  confere('health v223', s.health?.versao === 'v223', JSON.stringify(s.health?.versao));
+  confere('health v224', s.health?.versao === 'v224', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   const script = pagina.split('<script>')[1].split('</script>')[0];
   const scriptFile = path.join(dir, 'pagina.js'); fs.writeFileSync(scriptFile, script);

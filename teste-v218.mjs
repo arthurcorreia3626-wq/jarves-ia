@@ -80,7 +80,7 @@ const memCom = estudo => ({ facts: [], pending: [], logs: [], versaoMemoria: 1, 
 try {
   // --- servidor: pendente -> visto -> nao repete, nem reiniciando ---
   let s = await subir(memCom(estado()));
-  confere('health v223 com aviso pendente', s.health?.versao === 'v223' && s.health?.estudoOcioso?.avisoPendente?.quando === T2, JSON.stringify(s.health?.estudoOcioso));
+  confere('health v224 com aviso pendente', s.health?.versao === 'v224' && s.health?.estudoOcioso?.avisoPendente?.quando === T2, JSON.stringify(s.health?.estudoOcioso));
   let st = await s.get('/estudo');
   confere('GET /estudo expoe aviso (tema/quando/resumo/fontes)',
     st.estudo.avisoPendente?.tema.includes('afiliados') && st.estudo.avisoPendente?.resumo.includes('Aprendi') && st.estudo.avisoPendente?.fontes[0]?.url === 'https://exemplo.com/a');
