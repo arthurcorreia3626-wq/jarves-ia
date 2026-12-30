@@ -1,4 +1,4 @@
-# JARVES 3.0 — Auditoria atualizada (2026-12-30, v228: APK v227 alinhado)
+# JARVES 3.0 — Auditoria atualizada (2026-12-30, v230: velocidade + não repetir)
 
 Aparelho: Samsung Galaxy A07, 4GB RAM. Só grátis/open-source. Nada removido,
 nada fingido, sem senha/chave/pagamento/movimentar dinheiro.
@@ -36,3 +36,19 @@ APK v227 instalado/testado no A07 (permissões, "testa celular"); voz ouvida
 no aparelho; qualidade/holograma confirmados por ele no A07; banco
 permanente, Groq e Google com valores só no Render; câmeras vinculadas no
 Mibo oficial; etapas restantes do Prompt Master. Percentual ~46/100.
+
+
+## v230 (2026-12-30 noite): velocidade + não repetir
+
+Medido ao vivo na v229: saudação/conta iam ao Gemini (1,5–3,7s) e
+voltavam terminando “Qual é o próximo passo?” quase sempre; fato
+histórico estável disparava pesquisa e travou 38,9s; continuação
+“e isso vezes 2?” respondeu errado. Correção: `resposta-rapida.js`
+local determinístico (saudação/agradecimento/despedida/hora/data/conta
+falada e continuação pelo último resultado) responde na hora;
+`limparRepeticao` corta a frase-muleta final e sentença duplicada;
+`pesquisa.js` não pesquisa fato histórico estável sem pedido explícito
+ou sinal recente; timeout de pesquisa 35s→20s; teto menor de tokens em
+pergunta simples; `latency_ms` honesto do pedido inteiro. Percentual
+segue ~46/100 (ganho de núcleo em velocidade/lógica, mas voz/APK/casa/
+contas continuam abertos — não inflar).

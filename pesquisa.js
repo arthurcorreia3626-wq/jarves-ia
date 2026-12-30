@@ -75,11 +75,19 @@ function comoFuncionaPlataforma(t) {
     || /\bcomo (receber|ganhar|sacar|vender|comprar|pagar)\b[^?]{0,40}\b(shopee|mercado livre|magalu|meliuz|kiwify|afiliado)\b/.test(t);
 }
 
+// v230: fato historico estavel nao pesquisa (medido ao vivo na v229:
+// "quem foi o primeiro presidente do Brasil?" disparou grounding, travou
+// 38,9s e caiu no normal sem fontes). Pesquisa so se ele pedir explicito
+// ou se houver sinal de coisa recente (ontem/hoje/ultimo/jogo/eleicao...).
+const HISTORICO_ESTAVEL = /\bquem (foi|era|fundou|criou|inventou|descobriu|escreveu)\b|\bquando (foi|era|aconteceu|nasceu|morreu|comecou|terminou|fundad[ao]|criad[ao])\b|\bem que ano\b|\bonde (ficava|era)\b/;
+const SINAL_RECENTE = /\b(hoje|ontem|agora|atual|atualmente|ultim[ao]s?|recentemente|nesta semana|neste mes|este ano|jogo|eleicao|eleicoes|campeonato|copa|premio|ganhador|vencedor|presidente atual)\b/;
+
 export function querPesquisa(texto) {
   const t = normalizarPesquisa(texto).trim();
   if (!t) return false;
   if (EXCLUSOES_ABSOLUTAS.some(r => r.test(t))) return false;
   const explicita = EXPLICITA.test(t);
+  if (!explicita && HISTORICO_ESTAVEL.test(t) && !SINAL_RECENTE.test(t)) return false;
   if (!explicita && EXCLUSOES_CRIACAO.some(r => r.test(t))) return false;
   if (explicita) return true;
   if (comoFuncionaPlataforma(t)) return true;
