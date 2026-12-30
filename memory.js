@@ -338,10 +338,18 @@ export function completeTask(item,result,id){ const d=load(); const p=acharTaref
 // token de renovacao CIFRADO (quem cifra e o servidor); senha nunca entra.
 export function contaGoogle(){ const d=load(); return (d.contas&&d.contas.google)||null; }
 export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={};
+  delete d.contas.googleDesconectadoEm; // v213: reconectar limpa a lapide do desligamento
   d.contas.google={email:String(info.email||'').slice(0,200),nome:String(info.nome||'').slice(0,200),
     escopos:String(info.escopos||'').slice(0,500),tokenCifrado:String(info.tokenCifrado||''),
     conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
-export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
+// v213: desligar registra lapide com carimbo. Antes so apagava a conta local
+// e o merge do banco permanente religava a copia antiga no reinicio seguinte
+// (ele desligava, ela dizia desligada e voltava ligada sozinha). Agora a
+// decisao mais nova vence: desligamento mais novo que a conexao barra a
+// copia antiga; reconectar depois do desligamento continua valendo.
+export function removerContaGoogle(){ const d=load(); if(!d.contas)d.contas={};
+  delete d.contas.google; d.contas.googleDesconectadoEm=new Date().toISOString();
+  save(d); return true; }
 export function syncFacts(facts,esquecidos,scope={}){ const sessionId=sanitizeSessionId(scope.sessionId); const d=load(); const chave=chaveFato;
   const _fatosSync=(facts||[]).slice(0,200).map(b=>sanitizePromptText(b,500).trim()).filter(Boolean);
   for(const bruto of (esquecidos||[]).slice(0,200)){ const alvo=String((bruto&&bruto.chave)||bruto||''); const k=chave(alvo).slice(0,500); const at=String((bruto&&bruto.at)||''); if(k.length<3)continue;
@@ -506,10 +514,20 @@ function juntarMemoria(local,remota){
     if(!exR)d.routines.push(r);
     else { aplicarDecisaoPausa(exR,r); const ue=ultimaExecucaoOk(r.ultimaExecucao); if(ue>ultimaExecucaoOk(exR.ultimaExecucao))exR.ultimaExecucao=ue; if(!exR.at&&r.at)exR.at=r.at; } if(r.at&&Array.isArray(d.rotinasApagadas))d.rotinasApagadas=d.rotinasApagadas.filter(e=>!(e&&e.chave===chaveRotina(r)&&e.at&&e.at<r.at)); // v210: lapide vencida sai no merge tambem; v187+v190: banco nao ressuscita rotina feita hoje nem despausa a pausada
   }
-  // v131: conta conectada sobrevive ao reinicio via banco permanente
+  // v131: conta conectada sobrevive ao reinicio via banco permanente.
+  // v213: mas desligamento (lapide com carimbo, local ou do banco) mais novo
+  // que a conexao vence — copia antiga ligada nao religa o que ele desligou,
+  // e desligamento vindo do banco desliga a copia local antiga. Reconexao
+  // depois do desligamento (conectadoEm mais novo) continua ligada.
   const cgR=remota.contas&&remota.contas.google, cgL=d.contas&&d.contas.google;
-  if(cgR&&(!cgL||String(cgR.conectadoEm||'')>String(cgL.conectadoEm||''))){
-    if(!d.contas)d.contas={}; d.contas.google=cgR; }
+  const _deslL=String((d.contas&&d.contas.googleDesconectadoEm)||'');
+  const _deslR=String((remota.contas&&remota.contas.googleDesconectadoEm)||'');
+  const _desl=_deslR>_deslL?_deslR:_deslL;
+  const _cg=(cgR&&(!cgL||String(cgR.conectadoEm||'')>String(cgL.conectadoEm||'')))?cgR:cgL;
+  if(!d.contas)d.contas={};
+  if(_cg&&(!_desl||String(_cg.conectadoEm||'')>_desl)){
+    d.contas.google=_cg; delete d.contas.googleDesconectadoEm; }
+  else { delete d.contas.google; if(_desl)d.contas.googleDesconectadoEm=_desl; }
   if(Array.isArray(remota.idempotency)){
     const porChave=new Map((d.idempotency||[]).map(r=>[r.key,r]));
     for(const r of remota.idempotency){ if(r&&r.key&&Date.parse(r.expiresAt||'')>Date.now()){ const ex=porChave.get(r.key); if(!ex||String(r.createdAt||'')>String(ex.createdAt||''))porChave.set(r.key,r); } }
