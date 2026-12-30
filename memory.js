@@ -10,12 +10,14 @@ const FILE = process.env.JARVES_MEMORY_FILE || new URL('./memory.json', import.m
 function _lerValido(caminho){ try{ const d=JSON.parse(fs.readFileSync(caminho,'utf8')); return (d&&typeof d==='object'&&Array.isArray(d.facts))?d:null; }catch(e){ return null; } }
 const CACHE_TTL_MS=Math.min(60000,Math.max(0,Number(process.env.JARVES_MEMORY_CACHE_TTL_MS)||2000));
 let _cache=null,_cacheAte=0;
+function maiorAtResultado(d){ let maior=''; for(const r of (d.results||[])){ const at=String((r&&r.at)||''); if(at>maior)maior=at; } return maior; } // v220
 function load(){
   if(_cache&&Date.now()<_cacheAte)return structuredClone(_cache);
   let d = fs.existsSync(FILE) ? _lerValido(FILE) : null;
   if(!d && fs.existsSync(FILE+'.bak')) d = _lerValido(FILE+'.bak');
-  if(!d){ d={facts:[],pending:[],logs:[],versaoMemoria:0}; save(d); return structuredClone(d); }
+  if(!d){ d={facts:[],pending:[],logs:[],versaoMemoria:0,resultadosVistosEm:''}; save(d); return structuredClone(d); }
   if(!Array.isArray(d.pending))d.pending=[]; if(!Array.isArray(d.logs))d.logs=[];
+  if(d.resultadosVistosEm===undefined){ d.resultadosVistosEm=maiorAtResultado(d); save(d); } // v220: base da migracao
   _cache=structuredClone(d); _cacheAte=Date.now()+CACHE_TTL_MS;
   return structuredClone(d);
 }
@@ -284,7 +286,7 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
       return !(Number.isFinite(_xat)&&Number.isFinite(_rat)&&_xat>_rat); }); });
   if(d.results.length>60)d.results=d.results.slice(-60);
   limparLapidesTarefaVencidas(d); // v215: refeita que entrou/adotou refeitaEm vence a lapide antiga
-  save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
+  save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),resultadosVistosEm:String(d.resultadosVistosEm||''),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
 export function addLog(log){ const d=load(); d.logs.push({log:redactSecrets(log).slice(0,1000),at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(scope={},query=''){ const d=load(); return contextFromMemory(d,query,scope); }
 // v208 memoria continua: wrappers com load/save (local + banco externo).
@@ -373,6 +375,31 @@ export function marcarEstudoVisto(ateEm){
     d.estudoOcioso=e; save(d);
   }
   return {ok:true,estado:statusEstudo(e,configEstudo(),agora)};
+}
+// v220: resultado de tarefa/rotina com visto NO SERVIDOR (nucleo trabalho
+// sozinha com resultado entregue). Antes o "ja avisei" morava so no
+// localStorage do aparelho: aparelho novo/cache limpo reanunciava resultado
+// velho como "enquanto tu tava fora", o comando "resultados" nao marcava
+// nada e o chat nao entregava resultado pronto (so o estudo, v218). Agora
+// resultadosVistosEm e carimbo unico: nao visto = at maior que ele;
+// marcar so anda pra frente, nunca alem do resultado mais novo existente
+// (resultado futuro nao nasce visto), idempotente. Falha (erro:true)
+// tambem e resultado nao visto — ele precisa saber que nao deu.
+export function resultadosNaoVistos(){
+  const d=load(); const vistosEm=String(d.resultadosVistosEm||'');
+  const resultados=(d.results||[]).filter(r=>r&&r.item&&String(r.at||'')>vistosEm)
+    .sort((a,b)=>String(a.at||'').localeCompare(String(b.at||'')));
+  return {resultados,quantidade:resultados.length,vistosEm,
+    ateEm:resultados.length?String(resultados[resultados.length-1].at||''):vistosEm};
+}
+export function marcarResultadosVistos(ateEm){
+  const d=load(); const maior=maiorAtResultado(d);
+  let alvo=String(ateEm||maior);
+  if(!Number.isFinite(Date.parse(alvo)))alvo=''; // carimbo invalido nao marca nada
+  if(maior&&alvo>maior)alvo=maior; // nao marca visto resultado que ainda nao existe
+  if(alvo&&alvo>String(d.resultadosVistosEm||'')){ d.resultadosVistosEm=alvo; save(d); }
+  const nao=resultadosNaoVistos();
+  return {ok:true,resultadosVistosEm:String(d.resultadosVistosEm||''),naoVistos:nao.quantidade};
 }
 export function falharEstudoOcioso(erro){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
@@ -688,6 +715,10 @@ function juntarMemoria(local,remota){
     base.estudoVistoDecididoEm=(_decR>_decL?_decR:_decL)||null;
     d.estudoOcioso=base;
   }
+  // v220: visto de resultado e o maior dos dois lados — copia antiga do
+  // banco nao ressuscita aviso ja visto nem apaga visto mais novo local.
+  const _resVistoL=String(d.resultadosVistosEm||''), _resVistoR=String(remota.resultadosVistosEm||'');
+  if(_resVistoR>_resVistoL)d.resultadosVistosEm=_resVistoR;
   // v140: campo novo que so existe no banco nao some no merge (casa, contas,
   // preferencias futuras). Campo local existente nunca e sobrescrito as cegas.
   for(const chave of Object.keys(remota)){
