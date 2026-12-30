@@ -296,6 +296,148 @@ export function extractExplicitMemory(text) {
   return null;
 }
 
+// v219: lapide com carimbo x item com carimbo. Copia antiga (item anterior
+// ou sem carimbo) nao volta; reaprendido DEPOIS do esquecimento vence e a
+// lapide vencida sai (mesmo padrao v211 dos fatos). Lapide sem carimbo
+// (legado) continua vencendo sempre, como antes.
+function lapidesQueCasam(lista, text) {
+  const n = normalizeMemory(text);
+  return (lista || []).filter(e => {
+    const k = normalizeMemory(e?.chave || e);
+    return k.length >= 3 && (n === k || n.includes(k));
+  });
+}
+function registrarReaprendidoContinuo(d, text, at) {
+  const k = normalizeMemory(text).slice(0, 500);
+  if (k.length < 3 || !at) return;
+  if (!Array.isArray(d.reaprendidos)) d.reaprendidos = [];
+  const ex = d.reaprendidos.find(e => e && normalizeMemory(e.chave) === k);
+  if (!ex) d.reaprendidos.push({ chave: k, at });
+  else if (Date.parse(at) > Date.parse(ex.at || '')) ex.at = at;
+  if (d.reaprendidos.length > 200) d.reaprendidos = d.reaprendidos.slice(-200);
+}
+function filtrarEsquecidos(d, itens, textoFn, tempoFn, lapidesCongeladas) {
+  return itens.filter(x => {
+    const texto = textoFn(x);
+    const t = Date.parse(tempoFn(x) || '');
+    const laps = lapidesQueCasam(lapidesCongeladas, texto);
+    if (laps.length) {
+      const reaprendido = Number.isFinite(t) && laps.every(e => {
+        const lt = Date.parse(e?.at || '');
+        return Number.isFinite(lt) && t > lt;
+      });
+      if (!reaprendido) return false;
+      // Lapide vencida sai, mas fica o reaprendido com carimbo: copia
+      // anterior ao reaprendizado continua barrada nos proximos syncs.
+      d.esquecidos = (d.esquecidos || []).filter(e => !laps.includes(e));
+      registrarReaprendidoContinuo(d, texto, tempoFn(x));
+      return true;
+    }
+    const n = normalizeMemory(texto);
+    const copiaVelha = (d.reaprendidos || []).some(e => {
+      const k = normalizeMemory(e?.chave || e);
+      if (k.length < 3 || !(n === k || n.includes(k) || k.includes(n))) return false;
+      const rt = Date.parse(e?.at || '');
+      return Number.isFinite(rt) && (!Number.isFinite(t) || t < rt);
+    });
+    return !copiaVelha;
+  });
+}
+
+// v219: snapshot da memoria continua vindo do aparelho (sync) — so campos
+// conhecidos, textos sanitizados e tetos iguais aos do prune (episodios
+// 500, semantica 300, preferencias 100, correcoes 200). Payload abusivo
+// nao entra inteiro nem traz campo estranho (token/conta/idempotency).
+const TETOS_CONTINUA = { episodios: 500, semantica: 300, preferencias: 100, correcoes: 200 };
+function carimboSync(v) {
+  const t = Date.parse(v || '');
+  if (!Number.isFinite(t)) return '';
+  return new Date(Math.min(t, Date.now() + 5 * 60000)).toISOString(); // futuro absurdo nao trava o merge pra sempre
+}
+function idSync(v) {
+  const s = String(v || '');
+  return /^[A-Za-z0-9_-]{1,80}$/.test(s) ? s : undefined;
+}
+export function sanitizeContinuousSnapshot(bruto) {
+  const fonte = (bruto && typeof bruto === 'object' && !Array.isArray(bruto)) ? bruto : {};
+  const lista = (k) => (Array.isArray(fonte[k]) ? fonte[k].slice(-TETOS_CONTINUA[k]) : []);
+  const episodios = lista('episodios').map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const resumo = sanitizePromptText(x.resumo || x.texto || '', 1200).trim();
+    if (!resumo) return null;
+    return {
+      ...(idSync(x.id) ? { id: idSync(x.id) } : {}),
+      tipo: ['conversa', 'tarefa', 'correcao', 'esquecimento', 'evento'].includes(x.tipo) ? x.tipo : 'evento',
+      resumo,
+      tags: [...new Set((Array.isArray(x.tags) ? x.tags : []).slice(0, 20)
+        .map(t => normalizeMemory(t)).filter(Boolean))].slice(0, 20),
+      importancia: Math.min(5, Math.max(1, Number(x.importancia) || 3)),
+      fonte: sanitizePromptText(x.fonte || 'aparelho', 80),
+      ownerId: OWNER_ID, sessionId: sanitizeSessionId(x.sessionId),
+      at: carimboSync(x.at),
+    };
+  }).filter(Boolean);
+  const semantica = lista('semantica').map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const texto = sanitizePromptText(x.texto || x.valor || '', 800).trim();
+    const chave = normalizeMemory(x.chave || texto).slice(0, 160);
+    if (!texto || !chave) return null;
+    return {
+      ...(idSync(x.id) ? { id: idSync(x.id) } : {}),
+      chave, texto, valor: texto,
+      confianca: Math.min(1, Math.max(0, Number(x.confianca ?? 0.9))),
+      fonte: sanitizePromptText(x.fonte || 'aparelho', 80),
+      ownerId: OWNER_ID, sessionId: sanitizeSessionId(x.sessionId),
+      at: carimboSync(x.at), updatedAt: carimboSync(x.updatedAt || x.at),
+    };
+  }).filter(Boolean);
+  const preferencias = lista('preferencias').map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const valor = sanitizePromptText(x.valor || x.texto || '', 500).trim();
+    const chave = normalizeMemory(x.chave || valor).slice(0, 160);
+    if (!valor || !chave) return null;
+    return {
+      ...(idSync(x.id) ? { id: idSync(x.id) } : {}),
+      chave, valor,
+      fonte: sanitizePromptText(x.fonte || 'aparelho', 80),
+      ownerId: OWNER_ID, sessionId: sanitizeSessionId(x.sessionId),
+      at: carimboSync(x.at), updatedAt: carimboSync(x.updatedAt || x.at),
+    };
+  }).filter(Boolean);
+  const correcoes = lista('correcoes').map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const depois = sanitizePromptText(x.depois || x.valor || x.texto || '', 800).trim();
+    if (!depois) return null;
+    return {
+      ...(idSync(x.id) ? { id: idSync(x.id) } : {}),
+      alvo: sanitizePromptText(x.alvo || '', 500).trim(),
+      antes: sanitizePromptText(x.antes || '', 500).trim(),
+      depois,
+      ownerId: OWNER_ID, sessionId: sanitizeSessionId(x.sessionId),
+      at: carimboSync(x.at),
+    };
+  }).filter(Boolean);
+  return { episodios, semantica, preferencias, correcoes };
+}
+export function continuousCounts(m) {
+  const c = {
+    episodios: (m?.episodios || []).length, semantica: (m?.semantica || []).length,
+    preferencias: (m?.preferencias || []).length, correcoes: (m?.correcoes || []).length,
+  };
+  return { ...c, total: c.episodios + c.semantica + c.preferencias + c.correcoes };
+}
+// Chave de identidade de cada item (a mesma do merge), pra contar o que o
+// aparelho trouxe de novo pro servidor sem duplicar no sync repetido.
+export function continuousItemKeys(m) {
+  const mm = ensureContinuousMemory({ memoriaContinua: m || {} });
+  return {
+    episodios: new Set(mm.episodios.map(x => x.id || normalizeMemory(x.resumo))),
+    semantica: new Set(mm.semantica.map(x => `${x.sessionId || 'principal'}|${x.chave}`)),
+    preferencias: new Set(mm.preferencias.map(x => `${x.sessionId || 'principal'}|${x.chave}`)),
+    correcoes: new Set(mm.correcoes.map(x => x.id || `${x.alvo}|${x.depois}|${x.at}`)),
+  };
+}
+
 export function mergeContinuousMemory(local, remote) {
   const lm = ensureContinuousMemory(local);
   const rm = ensureContinuousMemory(remote || {});
@@ -312,10 +454,12 @@ export function mergeContinuousMemory(local, remote) {
   lm.semantica = mergeBy(lm.semantica, rm.semantica, x => `${x.sessionId || 'principal'}|${x.chave}`, x => x.updatedAt || x.at);
   lm.preferencias = mergeBy(lm.preferencias, rm.preferencias, x => `${x.sessionId || 'principal'}|${x.chave}`, x => x.updatedAt || x.at);
   lm.correcoes = mergeBy(lm.correcoes, rm.correcoes, x => x.id || `${x.alvo}|${x.depois}|${x.at}`, x => x.at);
-  // Lapides vencem copias remotas antigas.
-  lm.episodios = lm.episodios.filter(x => !forgotten(local, x.resumo));
-  lm.semantica = lm.semantica.filter(x => !forgotten(local, x.texto));
-  lm.preferencias = lm.preferencias.filter(x => !forgotten(local, x.valor));
+  // Lapides vencem copias remotas antigas; reaprendido com carimbo mais
+  // novo que a lapide vence e a lapide vencida sai (v219, padrao v211).
+  const lapidesAntes = [...(local.esquecidos || [])]; // foto: remover vencida nao libera copia velha no mesmo merge
+  lm.episodios = filtrarEsquecidos(local, lm.episodios, x => x.resumo, x => x.at, lapidesAntes);
+  lm.semantica = filtrarEsquecidos(local, lm.semantica, x => x.texto, x => x.updatedAt || x.at, lapidesAntes);
+  lm.preferencias = filtrarEsquecidos(local, lm.preferencias, x => x.valor, x => x.updatedAt || x.at, lapidesAntes);
   prune(lm);
   return lm;
 }

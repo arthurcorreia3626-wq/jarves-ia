@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { OWNER_ID, redactSecrets, sanitizePromptText, sanitizeSessionId } from './backend.js';
-import { addEpisode, contextFromMemory, correctMemory, ensureContinuousMemory, forgetContinuous, mergeContinuousMemory, recallMemory, upsertPreference, upsertSemantic } from './memoria-continua.js';
+import { addEpisode, continuousCounts, continuousItemKeys, contextFromMemory, correctMemory, ensureContinuousMemory, forgetContinuous, mergeContinuousMemory, recallMemory, sanitizeContinuousSnapshot, upsertPreference, upsertSemantic } from './memoria-continua.js';
 import { configEstudo, normalizarEstadoEstudo, podeEstudar, statusEstudo } from './estudo-ocioso.js';
 const FILE = process.env.JARVES_MEMORY_FILE || new URL('./memory.json', import.meta.url).pathname;
 // v98: gravacao atomica (tmp + rename) pra nunca corromper a
@@ -293,6 +293,39 @@ export function rememberSemantic(input,scope={}){ const d=load(); const semantic
 export function rememberPreference(input,scope={}){ const d=load(); const preferencia=upsertPreference(d,input,scope); if(preferencia)addEpisode(d,{tipo:'evento',resumo:'Preferencia do Senhor Chefe: '+preferencia.valor,importancia:5,fonte:'preferencia'},scope); save(d); return {ok:!!preferencia,preferencia}; }
 export function correctContinuousMemory(input,scope={}){ const d=load(); const correcao=correctMemory(d,input,scope); save(d); return {ok:!!correcao,correcao}; }
 export function recallContinuousMemory(query,scope={},limit=12){ return recallMemory(load(),query,scope,limit); }
+// v219: memoria continua sobrevive ao reinicio do Render via aparelho.
+// A pagina guarda snapshot (jarvesMemoriaContinua) e sincroniza ao abrir:
+// episodios/semantica/preferencias/correcoes do aparelho fundem aqui com
+// mergeContinuousMemory (lapide vence copia antiga; reaprendido com
+// carimbo mais novo vence a lapide), e a resposta fundida volta pro
+// aparelho. Sem banco permanente, deploy/reinicio nao apaga mais o que
+// ela aprendeu (inclusive estudo ocioso) desde que ele abra a Jarves.
+// restaurados = itens novos que o aparelho trouxe pro servidor.
+export function syncContinuousMemory(snapshot,esquecidos,scope={}){
+  const d=load();
+  const limpo=sanitizeContinuousSnapshot(snapshot);
+  for(const bruto of (Array.isArray(esquecidos)?esquecidos:[]).slice(0,200)){
+    const alvo=String((bruto&&bruto.chave)||bruto||'');
+    const k=chaveFato(alvo).slice(0,500);
+    const at=String((bruto&&bruto.at)||'');
+    if(k.length<3)continue;
+    const atOk=carimboOk(at);
+    if(reaprendidoVence(d,k,atOk))continue; // v211: lapide antiga nao apaga reaprendido
+    registrarEsquecido(d,k,atOk||undefined); // esquecimento offline vale aqui tambem
+  }
+  const antes=continuousItemKeys(ensureContinuousMemory(d));
+  mergeContinuousMemory(d,{memoriaContinua:limpo});
+  const depois=continuousItemKeys(ensureContinuousMemory(d));
+  const trazidos=continuousItemKeys(limpo);
+  let restaurados=0;
+  for(const campo of ['episodios','semantica','preferencias','correcoes'])
+    for(const chave of trazidos[campo])
+      if(!antes[campo].has(chave)&&depois[campo].has(chave))restaurados++;
+  save(d);
+  const memoriaContinua=ensureContinuousMemory(d);
+  return {memoriaContinua,counts:continuousCounts(memoriaContinua),restaurados,
+    esquecidos:(d.esquecidos||[]).map(e=>({chave:e.chave,...(e.at?{at:e.at}:{})}))};
+}
 
 // v217 estudo ocioso: estado persistente (local + banco externo via save).
 // Reserva conta ANTES de pesquisar: falha/pausa tambem gasta a vaga do dia,
