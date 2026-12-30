@@ -33,10 +33,31 @@ export function getMemory(){ return load(); }
 // v188: lapide do esquecimento — fato esquecido nao volta de copia antiga
 // (outro aparelho, banco permanente, servidor que estava fora do ar).
 function chaveFato(x){ return String(x||'').toLowerCase().trim().replace(/\s+/g,' '); }
-function registrarEsquecido(d,alvo){ if(!Array.isArray(d.esquecidos))d.esquecidos=[];
+function registrarEsquecido(d,alvo,at){ if(!Array.isArray(d.esquecidos))d.esquecidos=[];
   const k=chaveFato(alvo).slice(0,500);
-  if(k&&!d.esquecidos.some(e=>e&&e.chave===k))d.esquecidos.push({chave:k,at:new Date().toISOString()});
+  const ex=k?d.esquecidos.find(e=>e&&e.chave===k):null;
+  if(k&&!ex)d.esquecidos.push({chave:k,at:at||new Date().toISOString()});
+  else if(ex){ const novo=Date.parse(at||''), velho=Date.parse(ex.at||'');
+    if(Number.isFinite(novo)&&(!Number.isFinite(velho)||novo>velho))ex.at=at; } // v211: carimbo mais novo vence
   if(d.esquecidos.length>200)d.esquecidos=d.esquecidos.slice(-200); }
+// v211: reaprender vence lapide antiga. Antes, fato esquecido e guardado de
+// novo sumia na sincronizacao seguinte: a lapide antiga (copia de outro
+// aparelho, ou a local que o "guarda ..." sem "que" nao limpava) chegava na
+// sync e apagava o fato reaprendido do servidor e do aparelho. Agora guardar
+// de novo registra reaprendido com carimbo; lapide sem carimbo ou anterior
+// ao reaprendizado nao apaga; esquecer de novo (carimbo mais novo) apaga.
+function registrarReaprendido(d,alvo,at){ if(!Array.isArray(d.reaprendidos))d.reaprendidos=[];
+  const k=chaveFato(alvo).slice(0,500); if(!k)return;
+  const quando=at||new Date().toISOString();
+  const ex=d.reaprendidos.find(e=>e&&e.chave===k);
+  if(!ex)d.reaprendidos.push({chave:k,at:quando});
+  else if(Date.parse(quando)>Date.parse(ex.at||''))ex.at=quando;
+  if(d.reaprendidos.length>200)d.reaprendidos=d.reaprendidos.slice(-200); }
+function casaReaprendido(e,k){ return !!(e&&e.chave&&(k===e.chave||e.chave.includes(k)||k.includes(e.chave))); }
+function reaprendidoVence(d,chave,at){ const k=chaveFato(chave); const ms=Date.parse(at||'');
+  return (d.reaprendidos||[]).some(e=>casaReaprendido(e,k)&&!(Number.isFinite(ms)&&ms>Date.parse(e.at||''))); }
+function limparReaprendido(d,alvo){ const k=chaveFato(alvo);
+  if(Array.isArray(d.reaprendidos))d.reaprendidos=d.reaprendidos.filter(e=>!casaReaprendido(e,k)); }
 function fatoEsquecido(d,fact){ const k=chaveFato(fact);
   return (d.esquecidos||[]).some(e=>e&&e.chave&&(k===e.chave||k.includes(e.chave))); }
 // v189: lapide de rotina apagada e tarefa cancelada — copia antiga de outro
@@ -69,9 +90,10 @@ function limparLapideTarefa(d,item){ const k=chaveFato(item);
   // v195: pedir de novo limpa so lapide antiga (sem id); a com id continua
   // barrando a copia cancelada, sem barrar o pedido novo (id novo).
   if(Array.isArray(d.tarefasCanceladas))d.tarefasCanceladas=d.tarefasCanceladas.filter(e=>!(e&&e.chave===k&&!e.id)); }
-export function addFact(fact,scope={}){ const d=load(); const limpo=sanitizePromptText(fact,500).trim(); const k=chaveFato(limpo); const sessionId=sanitizeSessionId(scope.sessionId); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(limpo&&!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k&&(f.sessionId||'principal')===sessionId)) d.facts.push({fact:limpo,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); if(limpo)upsertSemantic(d,{valor:limpo,fonte:'fact'},scope); save(d); return d; }
+export function addFact(fact,scope={}){ const d=load(); const limpo=sanitizePromptText(fact,500).trim(); const k=chaveFato(limpo); const sessionId=sanitizeSessionId(scope.sessionId); const _reaprendendo=!!(limpo&&Array.isArray(d.esquecidos)&&d.esquecidos.some(e=>e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(k===e.chave||k.includes(e.chave)))); if(_reaprendendo)registrarReaprendido(d,limpo); /* v211 */ if(limpo&&!d.facts.some(f=>String(f.fact).toLowerCase().trim().replace(/\s+/g,' ')===k&&(f.sessionId||'principal')===sessionId)) d.facts.push({fact:limpo,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); if(limpo)upsertSemantic(d,{valor:limpo,fonte:'fact'},scope); save(d); return d; }
 export function forgetFact(fact,scope={}){ const d=load(); const k=chaveFato(fact); const antes=d.facts.length;
   const removidos=d.facts.filter(f=>chaveFato(f.fact).includes(k));
+  limparReaprendido(d,fact); removidos.forEach(f=>limparReaprendido(d,f.fact)); // v211: esquecer de novo vale
   const continuo=forgetContinuous(d,fact,scope);
   if(k.length>=3)registrarEsquecido(d,k); // v188: alvo curto demais nao vira lapide generica
   removidos.forEach(f=>registrarEsquecido(d,f.fact));
@@ -321,9 +343,17 @@ export function salvarContaGoogle(info){ const d=load(); if(!d.contas)d.contas={
     conectadoEm:new Date().toISOString()}; save(d); return d.contas.google; }
 export function removerContaGoogle(){ const d=load(); if(d.contas)delete d.contas.google; save(d); return true; }
 export function syncFacts(facts,esquecidos,scope={}){ const sessionId=sanitizeSessionId(scope.sessionId); const d=load(); const chave=chaveFato;
-  for(const alvo of (esquecidos||[]).slice(0,200)){ const k=chave(alvo).slice(0,500); if(k.length>=3){ registrarEsquecido(d,k); forgetContinuous(d,k,scope); } } // v188: esquecimento feito offline chega no servidor
+  const _fatosSync=(facts||[]).slice(0,200).map(b=>sanitizePromptText(b,500).trim()).filter(Boolean);
+  for(const bruto of (esquecidos||[]).slice(0,200)){ const alvo=String((bruto&&bruto.chave)||bruto||''); const k=chave(alvo).slice(0,500); const at=String((bruto&&bruto.at)||''); if(k.length<3)continue;
+    // v211: fato presente no mesmo pacote que a lapide dele = guardado de
+    // novo depois de esquecer (o "guarda ..." antigo nao limpava a lapide
+    // local); reaprender vence e a lapide sai dos dois lados.
+    const _reap=_fatosSync.find(f=>{ const fk=chave(f); return fk===k||fk.includes(k); });
+    if(_reap){ const _fk=chave(_reap); if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&e.chave&&(_fk===e.chave||_fk.includes(e.chave)))); registrarReaprendido(d,_reap); continue; } // limpa tambem a lapide do fato inteiro
+    if(reaprendidoVence(d,k,at))continue; // v211: lapide antiga nao apaga reaprendido
+    limparReaprendido(d,k); registrarEsquecido(d,k,at||undefined); forgetContinuous(d,k,scope); } // v188: esquecimento feito offline chega no servidor
   const vistos=new Set(d.facts.map(f=>chave(f.fact))); let added=0;
-  for(const bruto of (facts||[]).slice(0,200)){ const fact=sanitizePromptText(bruto,500).trim(); const k=chave(fact);
+  for(const fact of _fatosSync){ const k=chave(fact);
     if(fact&&!vistos.has(k)&&!fatoEsquecido(d,fact)){ vistos.add(k); d.facts.push({fact,ownerId:OWNER_ID,sessionId,at:new Date().toISOString()}); upsertSemantic(d,{valor:fact,fonte:'sync'},scope); added++; } }
   save(d); return {added,facts:d.facts,esquecidos:(d.esquecidos||[]).map(e=>e.chave)}; }
 
@@ -442,7 +472,9 @@ function juntarMemoria(local,remota){
   const d=local;
   if(!Array.isArray(d.results))d.results=[];
   if(!Array.isArray(d.routines))d.routines=[];
-  for(const e of (remota.esquecidos||[])){ if(e&&e.chave)registrarEsquecido(d,e.chave); } // v188: lapide do banco vale aqui
+  for(const e of (remota.reaprendidos||[])){ if(e&&e.chave)registrarReaprendido(d,e.chave,e.at); } // v211
+  if(Array.isArray(d.esquecidos))d.esquecidos=d.esquecidos.filter(e=>!(e&&reaprendidoVence(d,e.chave,e.at))); // v211: reaprendido do banco limpa lapide local antiga
+  for(const e of (remota.esquecidos||[])){ if(e&&e.chave&&!reaprendidoVence(d,e.chave,e.at)){ limparReaprendido(d,e.chave); registrarEsquecido(d,e.chave,e.at); } } // v188: lapide do banco vale aqui; v211: antiga nao apaga reaprendido
   d.facts=d.facts.filter(f=>!fatoEsquecido(d,f.fact));
   for(const f of (remota.facts||[])){
     if(f&&f.fact&&!fatoEsquecido(d,f.fact)&&!d.facts.some(x=>k(x.fact)===k(f.fact)))d.facts.push(f);
