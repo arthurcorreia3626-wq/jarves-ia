@@ -60,7 +60,7 @@ async function subir() {
 
 try {
   let s = await subir();
-  confere('health v224', s.health?.versao === 'v224', JSON.stringify(s.health?.versao));
+  confere('health v226', s.health?.versao === 'v226', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   const scriptFile = path.join(dir, 'pagina.js');
   fs.writeFileSync(scriptFile, pagina.split('<script>')[1].split('</script>')[0]);

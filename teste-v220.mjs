@@ -70,7 +70,7 @@ async function esperarNaoVistos(s, n) {
 try {
   // --- migracao: resultado velho (sem campo) nao vira aviso novo ---
   let s = await subir(memBase({ results: [resultadoVelho] }));
-  confere('health v224', s.health?.versao === 'v224', JSON.stringify(s.health?.versao));
+  confere('health v226', s.health?.versao === 'v226', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   confere('pagina adota visto do servidor e marca visto',
     pagina.includes('/results/visto') && pagina.includes('vistoServidor') && pagina.includes('vistoEfetivo'));

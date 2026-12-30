@@ -48,7 +48,7 @@ async function chat(text) {
 try {
   let health = null;
   for (let i = 0; i < 50; i++) { try { const h = await fetch(`http://127.0.0.1:${porta}/health`); if (h.ok) { health = await h.json(); break; } } catch {} await espera(200); }
-  confere('health v224 com estudo', health && health.versao === 'v224' && health.estudoOcioso && health.estudoOcioso.maxDia === 6, JSON.stringify(health && health.estudoOcioso));
+  confere('health v226 com estudo', health && health.versao === 'v226' && health.estudoOcioso && health.estudoOcioso.maxDia === 6, JSON.stringify(health && health.estudoOcioso));
   const st = await (await fetch(`http://127.0.0.1:${porta}/estudo`)).json();
   confere('GET /estudo regra honesta', st.estudo.ativo === true && /Render Free dorme/.test(st.estudo.regra));
   const r0 = await chat('o que voce estudou?');
