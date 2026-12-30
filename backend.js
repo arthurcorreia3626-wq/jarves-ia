@@ -1,4 +1,8 @@
-// Backend Jarves v207: guardrails, idempotencia e roteamento de IA.
+// Backend Jarves v212: guardrails, idempotencia e roteamento de IA.
+// v212: replay guardado so com codigo unico (requestId/Idempotency-Key);
+// sem codigo, corpo igual de proposito executa de novo (antes o hash do
+// corpo repetia a resposta velha por 10 min e engolia o pedido novo).
+// Sem codigo, o hash so segura duplicado simultaneo (toque duplo).
 // Sem UI/holograma/APK. Nenhum segredo e logado ou devolvido aqui.
 import crypto from 'node:crypto';
 
@@ -134,7 +138,9 @@ export function createIdempotencyMiddleware({ getRecord, putRecord }) {
       }
       return res.status(record.status || 200).json(record.body);
     };
-    const saved = getRecord(key);
+    // Sem codigo unico nao ha replay guardado: registro antigo por hash
+    // (gravado antes da v212) e ignorado e expira sozinho.
+    const saved = explicit ? getRecord(key) : null;
     if (saved) return replay(saved);
     if (inFlight.has(key)) {
       try { return replay(await inFlight.get(key)); } catch { return next(); }
@@ -155,10 +161,11 @@ export function createIdempotencyMiddleware({ getRecord, putRecord }) {
           status,
           body: serialized.length <= 65536 ? body : null,
           createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + (explicit ? 24 * 60 * 60 * 1000 : 10 * 60 * 1000)).toISOString(),
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         };
-        // Erro 5xx pode ser tentado de novo; sucesso/4xx deterministico fica gravado.
-        if (status < 500 && !(body && body.ok === false)) {
+        // So codigo unico grava replay. Erro 5xx pode ser tentado de novo;
+        // sucesso/4xx deterministico com codigo fica gravado por 24h.
+        if (explicit && status < 500 && !(body && body.ok === false)) {
           try { putRecord(record); } catch { /* resposta original nunca quebra por causa do registro */ }
         }
         resolveRecord(record);

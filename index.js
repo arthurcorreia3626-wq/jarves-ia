@@ -11,7 +11,7 @@ import { HOLO_ASSETS } from './holo-assets.js';
 import { HOLO_OBJ } from './holo-obj-assets.js';
 import { APK_BASE64, APK_VERSAO } from './apk-assets.js';
 const app = express();
-const VERSAO_JARVES='v211'; // v211: fato reaprendido nao some na sincronizacao (lapide antiga de outro aparelho ou nao limpa pelo guarda/anota/aprende apagava o fato guardado de novo; reaprendido com carimbo vence lapide antiga, esquecer de novo com carimbo mais novo apaga); v210: rotina criada/retomada depois do horario nao dispara na hora hoje (carimbo at atravessa pagina/sync/servidor; recriada offline depois de apagada nao some na sync); v209: versao unica de verdade - pagina e service worker recebem a versao do servidor (antes pagina fixa v206 x servidor v208 fazia recarregar sozinha em loop); auto-update no maximo 1x por sessao/versao; v208: memoria continua episodica/semantica/preferencia/correcao/esquecimento/recuperacao por contexto; v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
+const VERSAO_JARVES='v212'; // v212: pedido igual de proposito executa de novo (replay guardado so com codigo unico requestId; sem codigo o hash do corpo repetia a resposta velha por 10 min e engolia guardar/sincronizar de novo; sem codigo so segura duplicado simultaneo; pagina poe codigo unico em todo POST proprio); v211: fato reaprendido nao some na sincronizacao (lapide antiga de outro aparelho ou nao limpa pelo guarda/anota/aprende apagava o fato guardado de novo; reaprendido com carimbo vence lapide antiga, esquecer de novo com carimbo mais novo apaga); v210: rotina criada/retomada depois do horario nao dispara na hora hoje (carimbo at atravessa pagina/sync/servidor; recriada offline depois de apagada nao some na sync); v209: versao unica de verdade - pagina e service worker recebem a versao do servidor (antes pagina fixa v206 x servidor v208 fazia recarregar sozinha em loop); auto-update no maximo 1x por sessao/versao; v208: memoria continua episodica/semantica/preferencia/correcao/esquecimento/recuperacao por contexto; v207: backend Gemini->Groq (timeout/429/5xx), idempotencia persistente, guardrail financeiro, confirmacao Google no servidor, health/persistencia degradada; v206: holograma refeito no padrao da referencia dele (oficina vazia mesa/projetor + moto translucida explodida fundo preto sem bloco branco/duplicacao + robo adulto colete/bermuda/tatuagem no painel); v205: etapa concluida/em erro nao ressuscita da copia aberta antiga do aparelho (mesma etapa rodava de novo queimando cota); v204: resultado antigo do aparelho/banco nao fecha tarefa refeita (refeitaEm); v202: etapas pedidas na pagina nao duplicam mais na sincronizacao (copia local trocada pela tarefa real do servidor)
 const VERSAO_APK_ATUAL='v176';
 // ===== v98 seguranca/estabilidade =====
 // Headers basicos, limite de tamanho, rate limit por IP, bloqueio de POST de
@@ -3187,6 +3187,7 @@ function comandoHolo(v,t){
 function comandoManos(v,t){
  const NL=String.fromCharCode(10);
  const feito=[
+  'Pedido igual executa de novo (v212): guardar, sincronizar ou pedir a mesma coisa de novo dentro de 10 minutos voltava com a resposta velha sem executar, porque o servidor guardava a resposta pelo conteudo do pedido. Agora a resposta guardada so volta no retry com o mesmo codigo unico (queda de rede nao duplica tarefa, memoria nem email); pedido novo, mesmo igual, executa de verdade, e a pagina poe codigo unico em todo pedido proprio. Nada removido.',
   'Reaprender nao some na sincronizacao (v211): fato esquecido e guardado de novo sumia na sincronizacao seguinte — a lapide antiga do esquecimento (copia de outro aparelho, ou a do aparelho que o guarda/anota/aprende sem que nao limpava) apagava o fato reaprendido do servidor e do aparelho. Agora guardar de novo registra reaprendido com carimbo e vence lapide antiga ou sem carimbo; esquecer de novo, com carimbo mais novo, apaga de verdade; lapide vencida sai do aparelho na sincronizacao. Nada removido.',
   'Rotina no horario certo (v210): rotina marcada depois do horario dela disparava na hora no mesmo dia — marcar "todo dia as 7h" as 20h fazia ela trabalhar as 20h de hoje queimando cota, e retomar rotina pausada depois do horario tambem disparava na hora, contra o "proximo horario" prometido. A causa: o carimbo de criacao da rotina se perdia na sincronizacao aparelho-servidor. Agora o carimbo atravessa a sincronizacao e o primeiro disparo e sempre a proxima ocorrencia; rotina antiga com o servidor dormindo continua disparando atrasada no mesmo dia, e rotina recriada sem internet depois de apagada nao some mais na sincronizacao. Nada foi removido',
   'Holograma no padrao da referencia (v206): ele reclamou que o robo de fundo e a moto estavam fracos. Oficina nova vazia (mesa com disco projetor, pegboard, paineis blueprint) fixa atras, moto translucida detalhada com pecas explodidas em fundo preto puro (sem bloco branco do recorte antigo, sem moto duplicada do fundo), street 160 no mesmo padrao, e robo do painel adulto de colete tatico, bermuda e tatuagem no computador. So o objeto move/gira; fundo parado',
@@ -3700,20 +3701,21 @@ async function comandoAtualizar(v,t){
 }
 
 // ===== v97 fecho: retry seguro sem duplicar =====
-// POST pra /chat, /task, /routine e /memory/fact ganha um codigo unico
-// (requestId). Se a ligacao cair no meio, tenta de novo 1 vez com o MESMO
-// codigo: o servidor reconhece e devolve a resposta guardada, sem criar
-// tarefa/rotina/memoria duas vezes nem cobrar o Gemini de novo.
+// Todo POST proprio da pagina (rota relativa, menos /voz) ganha um codigo
+// unico (requestId) — v212 ampliou das 4 rotas originais pra todas, porque
+// o servidor agora so repete resposta guardada com codigo: sem codigo,
+// pedido igual de proposito executa de novo. Se a ligacao cair no meio,
+// tenta de novo 1 vez com o MESMO codigo: o servidor reconhece e devolve a
+// resposta guardada, sem criar tarefa/rotina/memoria/email duas vezes.
 (function(){
  const fetchOriginal=window.fetch.bind(window);
- const rotasSeguras={'/chat':1,'/task':1,'/routine':1,'/memory/fact':1};
  function novoCodigo(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
  window.fetch=async function(url,opcoes){
   try{
    const rota=typeof url==='string'?url.split('?')[0]:'';
-   if(opcoes&&opcoes.method==='POST'&&rotasSeguras[rota]&&typeof opcoes.body==='string'){
+   if(opcoes&&opcoes.method==='POST'&&rota.charAt(0)==='/'&&rota.charAt(1)!=='/'&&rota!=='/voz'&&typeof opcoes.body==='string'){
     const corpo=JSON.parse(opcoes.body);
-    if(!corpo.requestId){
+    if(corpo&&typeof corpo==='object'&&!Array.isArray(corpo)&&!corpo.requestId){
      corpo.requestId=novoCodigo();
      const op2=Object.assign({},opcoes,{body:JSON.stringify(corpo)});
      try{return await fetchOriginal(url,op2)}
