@@ -74,6 +74,21 @@ function registrarLapide(d,campo,chave,extra,at){ if(!Array.isArray(d[campo]))d[
   else if(at&&(!_exLap.at||at>_exLap.at))_exLap.at=at; // v214: apagar de novo atualiza o carimbo (antes a lapide velha deixava copia recriada entre os dois apagamentos entrar)
   if(d[campo].length>200)d[campo]=d[campo].slice(-200); }
 function lapideRotina(d,chave,at){ return (d.rotinasApagadas||[]).some(e=>e&&e.chave===chave&&(!at||!e.at||e.at>=at)); }
+// v215: carimbo de vida da tarefa = mais novo entre criacao (at) e refaz
+// (refeitaEm). Tarefa cancelada num aparelho e refeita depois (retryTask
+// mantem o id e marca refeitaEm) sumia quando o outro aparelho sincronizava
+// a lapide antiga do cancelamento: o sync removia pelo id sem olhar
+// refeitaEm, esta checagem comparava so o at antigo e o merge do banco
+// filtrava pelo at. Lapide anterior ao carimbo de vida nao apaga nem barra
+// a refeita e sai da lista; cancelar de novo com carimbo mais novo continua
+// cancelando e copia velha de antes da lapide continua barrada.
+function tarefaVivaEm(x){ return [x&&x.at,x&&x.refeitaEm].map(carimboOk).filter(Boolean).sort().pop()||''; }
+function lapideTarefaCasa(e,k,grupo,tid){ if(!e||!e.chave)return false;
+  if(e.id)return tid?e.id===tid:(e.chave===k&&(e.grupo||'')===(grupo||''));
+  return e.chave===k&&(e.grupo||'')===(grupo||''); }
+function limparLapidesTarefaVencidas(d){ if(!Array.isArray(d.tarefasCanceladas))return;
+  d.tarefasCanceladas=d.tarefasCanceladas.filter(e=>{ if(!e||!e.at)return true;
+    return !(d.pending||[]).some(x=>!x.done&&tarefaVivaEm(x)>e.at&&lapideTarefaCasa(e,chaveFato(x.item),x.grupo||'',idTarefaOk(x.id))); }); }
 function lapideTarefa(d,item,grupo,at,id){ const k=chaveFato(item); const tid=idTarefaOk(id);
   // v195: lapide com id barra SO aquela copia — antes era so texto+grupo e
   // cancelar uma copia do mesmo trabalho matava a copia igual na sync/merge.
@@ -85,9 +100,8 @@ function lapideTarefa(d,item,grupo,at,id){ const k=chaveFato(item); const tid=id
   // cancelada; copia igual COM id diferente continua viva, e pedido novo
   // depois do cancelamento (at maior) entra.
   return (d.tarefasCanceladas||[]).some(e=>{ if(!e||!e.chave)return false;
-    if(at&&e.at&&e.at<at)return false;
-    if(e.id)return tid?e.id===tid:(e.chave===k&&(e.grupo||'')===(grupo||''));
-    return e.chave===k&&(e.grupo||'')===(grupo||''); }); }
+    if(at&&e.at&&e.at<at)return false; // v215: at aqui e o carimbo de vida (criacao ou refaz, o mais novo)
+    return lapideTarefaCasa(e,k,grupo,tid); }); }
 function limparLapideTarefa(d,item){ const k=chaveFato(item);
   // v195: pedir de novo limpa so lapide antiga (sem id); a com id continua
   // barrando a copia cancelada, sem barrar o pedido novo (id novo).
@@ -179,7 +193,10 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     const grupo=String((bruto||{}).grupo||'').slice(0,40), at=String((bruto||{}).at||''), cid=idTarefaOk((bruto||{}).id);
     registrarLapide(d,'tarefasCanceladas',chaveFato(item),{grupo,id:cid},at||undefined);
     // v195: com id sai so a copia cancelada; sem id (lapide antiga) texto+grupo
-    d.pending=d.pending.filter(x=>x.done||!(cid?x.id===cid:(chaveFato(x.item)===chaveFato(item)&&(x.grupo||'')===grupo&&(!at||!x.at||x.at<=at)))); } // v189: cancelamento offline chega e tira da fila
+    // v215: refeita depois do cancelamento (refeitaEm mais novo que a lapide)
+    // nao sai — lapide antiga de outro aparelho nao desfaz o refaz.
+    d.pending=d.pending.filter(x=>x.done||!(lapideTarefaCasa({chave:chaveFato(item),grupo,id:cid},chaveFato(x.item),x.grupo||'',idTarefaOk(x.id))&&(!at||tarefaVivaEm(x)<=at))); } // v189: cancelamento offline chega e tira da fila
+  limparLapidesTarefaVencidas(d); // v215: lapide vencida pelo refaz sai e nao volta pra pagina
   const k=x=>String(x||'').toLowerCase().trim().replace(/\s+/g,' ');
   let added=0;
   for(const bruto of (resultados||[]).slice(-30)){ const item=String((bruto||{}).item||'').trim().slice(0,500); const result=String((bruto||{}).result||'').slice(0,4000); if(!item||!result)continue;
@@ -219,7 +236,7 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     const _ref205=Date.parse((bruto||{}).refeitaEm||'');
     if(_pid0&&d.pending.some(x=>x.done&&x.id===_pid0&&!(Number.isFinite(_ref205)&&Number.isFinite(Date.parse(x.doneAt||''))&&_ref205>Date.parse(x.doneAt||''))))continue;
     if((bruto||{}).grupo&&d.results.some(x=>{ if(x.grupo!==String(bruto.grupo).slice(0,40)||k(x.item)!==k(item))return false; const _xat=Date.parse(x.at||''); if(Number.isFinite(_ref205)&&Number.isFinite(_xat)&&_ref205>_xat)return false; return !(Number.isFinite(_pat)&&Number.isFinite(_xat)&&_pat>_xat); }))continue;
-    if(lapideTarefa(d,item,String((bruto||{}).grupo||'').slice(0,40),String((bruto||{}).at||''),idTarefaOk((bruto||{}).id)))continue; // v189: copia antiga nao ressuscita cancelada; v195: pelo id
+    if(lapideTarefa(d,item,String((bruto||{}).grupo||'').slice(0,40),tarefaVivaEm(bruto||{}),idTarefaOk((bruto||{}).id)))continue; // v189: copia antiga nao ressuscita cancelada; v195: pelo id; v215: refeita depois da lapide entra
     /* v193: etapa parada/esperando nao volta como pendente comum e as
        tentativas nao zeram na restauracao (Render reinicia, aparelho
        restaura): antes a espera sumia, o erro tentava de novo na hora
@@ -231,8 +248,9 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
     const _status=_st==='parada'?'parada':(_st==='aguardando'&&_prox?'aguardando':(quandoOk?'agendada':'pendente'));
     const _bid=idTarefaOk((bruto||{}).id);
     const _existe=(_bid?d.pending.find(x=>!x.done&&x.id===_bid&&k(x.item)===k(item)):null) /* v194: id igual com texto diferente e copia quebrada, entra como tarefa nova */||d.pending.find(x=>!x.done&&(!_bid||!x.id)&&k(x.item)===k(item)&&(!(bruto||{}).grupo||x.grupo===String(bruto.grupo).slice(0,40))); /* v197: texto igual com id diferente e outra copia aberta, nao funde — antes a 2a copia sumia na restauracao */
-    if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; const _idNovo=(_bid&&!d.pending.some(x=>x.id===_bid))?_bid:novoIdTarefa(); d.pending.push({id:_idNovo,item,at:String((bruto||{}).at||new Date().toISOString()),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } /* v194: id da copia do aparelho sobrevive; id repetido de outra tarefa ganha id novo */
+    if(!_existe){ const gr=(bruto||{}).grupo?{grupo:String(bruto.grupo).slice(0,40),etapa:parseInt(bruto.etapa,10)||1,total:parseInt(bruto.total,10)||1}:{}; const _idNovo=(_bid&&!d.pending.some(x=>x.id===_bid))?_bid:novoIdTarefa(); d.pending.push({id:_idNovo,item,at:String((bruto||{}).at||new Date().toISOString()),...(carimboOk((bruto||{}).refeitaEm)?{refeitaEm:carimboOk(bruto.refeitaEm)}:{}),done:false,status:_status,tentativas:_tent,...(_status==='aguardando'?{proximaTentativa:_prox}:{}),...((bruto||{}).ultimoErro?{ultimoErro:String(bruto.ultimoErro).slice(0,200)}:{}),...(quandoOk?{quando:quandoOk}:{}),...gr}); added++; } /* v194: id da copia do aparelho sobrevive; id repetido de outra tarefa ganha id novo */
     else { if(_bid&&!_existe.id)_existe.id=_bid; /* v197: copia antiga sem id adota o id da copia do aparelho */
+      const _refBruto=carimboOk((bruto||{}).refeitaEm); if(_refBruto&&_refBruto>carimboOk(_existe.refeitaEm))_existe.refeitaEm=_refBruto; /* v215: refaz feito no outro aparelho vale aqui, lapide antiga nao mata depois */
       if(_status==='parada'&&_existe.status!=='fazendo')_existe.status='parada';
       if(_status==='aguardando'&&_existe.status==='pendente'){ _existe.status='aguardando'; _existe.proximaTentativa=_prox; }
       if(_tent>(_existe.tentativas||0))_existe.tentativas=_tent; } }
@@ -264,6 +282,7 @@ export function syncTasks(pendentes,resultados,canceladas){ const d=load(); if(!
       if(Number.isFinite(_xref)&&Number.isFinite(_rat)&&_xref>_rat)return false;
       return !(Number.isFinite(_xat)&&Number.isFinite(_rat)&&_xat>_rat); }); });
   if(d.results.length>60)d.results=d.results.slice(-60);
+  limparLapidesTarefaVencidas(d); // v215: refeita que entrou/adotou refeitaEm vence a lapide antiga
   save(d); return {added,tasks:d.pending.filter(x=>!x.done),results:d.results.slice(-20),canceladas:(d.tarefasCanceladas||[]).map(e=>({item:e.chave,grupo:e.grupo||'',...(e.id?{id:e.id}:{}),at:e.at})) /* v195: id na lapide */}; }
 export function addLog(log){ const d=load(); d.logs.push({log:redactSecrets(log).slice(0,1000),at:new Date().toISOString()}); if(d.logs.length>200) d.logs=d.logs.slice(-200); save(d); }
 export function summary(scope={},query=''){ const d=load(); return contextFromMemory(d,query,scope); }
@@ -294,15 +313,20 @@ export function cancelTask(item,id){ const d=load(); const antes=d.pending.lengt
   d.pending=d.pending.filter(x=>{ if(x.done)return true;
     const sai=(x===alvo)||!!(alvo&&alvo.grupo&&x.grupo===alvo.grupo&&x.etapa>alvo.etapa);
     if(sai){canceladas.push(x.item);canceladasDetalhe.push({item:x.item,id:x.id||'',grupo:x.grupo||''});} return !sai; });
-  canceladasDetalhe.forEach(c=>registrarLapide(d,'tarefasCanceladas',chaveFato(c.item),{grupo:c.grupo,id:c.id})); // v189; v195: lapide por id, copia igual fica
+  const _agoraCancela=new Date().toISOString();
+  canceladasDetalhe.forEach(c=>registrarLapide(d,'tarefasCanceladas',chaveFato(c.item),{grupo:c.grupo,id:c.id},_agoraCancela)); // v189; v195: lapide por id, copia igual fica; v215: cancelar de novo atualiza o carimbo (senao copia refeita entre os dois cancelamentos voltava)
   save(d); return {removed:antes-d.pending.length,canceladas,canceladasDetalhe,grupo:(alvo&&alvo.grupo)||null,tasks:d.pending.filter(x=>!x.done)}; }
 export function retryTask(item,id){ const d=load(); limparLapideTarefa(d,item); /* v189: refazer vale */ const _rid=idTarefaOk(id); const p=(_rid?d.pending.find(x=>x.id===_rid):null)||d.pending.find(x=>!x.done&&x.item===item)||d.pending.find(x=>x.item===item); // v186: copia aberta primeiro; v194: pelo id quando tem
   // v204: refeitaEm marca o refaz — resultado/aviso anterior a ele (copia
   // do aparelho ou do banco) nao fecha a tarefa de novo na sync/merge.
   const _agoraRefaz=new Date().toISOString();
+  const _refeitas=[];
   if(p&&p.grupo){ // v178: refaz numa etapa parada/erro religa o grupo da etapa que falhou em diante
-    d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;x.refeitaEm=_agoraRefaz;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;delete x.result;});
-  } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; p.refeitaEm=_agoraRefaz; delete p.proximaTentativa; delete p.ultimoErro; delete p.doneAt; delete p.result; }
+    d.pending.filter(x=>x.grupo===p.grupo&&(x.status==='erro'||x.status==='parada'||x===p)).forEach(x=>{x.done=false;x.status='pendente';x.tentativas=0;x.refeitaEm=_agoraRefaz;delete x.proximaTentativa;delete x.ultimoErro;delete x.doneAt;delete x.result;_refeitas.push(x);});
+  } else if(p){ p.done=false; p.status='pendente'; p.tentativas=0; p.refeitaEm=_agoraRefaz; delete p.proximaTentativa; delete p.ultimoErro; delete p.doneAt; delete p.result; _refeitas.push(p); }
+  // v215: refazer limpa a lapide antiga daquela copia (pelo id) — antes ela
+  // ficava registrada e o sync/merge derrubava a refeita pelo at antigo.
+  if(_refeitas.length&&Array.isArray(d.tarefasCanceladas))d.tarefasCanceladas=d.tarefasCanceladas.filter(e=>!(e&&e.id&&_refeitas.some(x=>x.id===e.id)));
   else d.pending.push({id:novoIdTarefa(),item:String(item).slice(0,500),at:new Date().toISOString(),done:false,status:'pendente',tentativas:0});
   save(d); return {tasks:d.pending.filter(x=>!x.done)}; }
 // v161: trabalho em etapas encadeadas. Cada etapa entra na fila na ordem,
@@ -397,7 +421,7 @@ export function addRoutine(hora,item,diaSemana,diaMes){ const d=load(); if(!d.ro
  if(!_ex) d.routines.push({hora:nova.hora,item:nova.item,...(dm!==null?{diaMes:dm}:(dia===null?{}:{diaSemana:dia})),ultimaExecucao:'',at:new Date().toISOString()});
  else if(_ex.pausada){ delete _ex.pausada; delete _ex.pausadaEm; _ex.retomadaEm=new Date().toISOString(); } /* v190: marcar de novo retoma */
  save(d); return {routines:d.routines}; }
-export function removeRoutine(hora,item,diaSemana,diaMes){ const d=load(); const antes=(d.routines||[]).length; const k=chaveRotina({hora,item,diaSemana,diaMes}); d.routines=(d.routines||[]).filter(r=>chaveRotina(r)!==k); registrarLapide(d,'rotinasApagadas',k); save(d); return {removed:antes-d.routines.length,routines:d.routines}; } // v189: lapide
+export function removeRoutine(hora,item,diaSemana,diaMes){ const d=load(); const antes=(d.routines||[]).length; const k=chaveRotina({hora,item,diaSemana,diaMes}); d.routines=(d.routines||[]).filter(r=>chaveRotina(r)!==k); registrarLapide(d,'rotinasApagadas',k,null,new Date().toISOString()); save(d); return {removed:antes-d.routines.length,routines:d.routines}; } // v189: lapide
 // v148: pausar/retomar rotina sem apagar — pausada nao dispara, retomar volta no proximo horario
 export function setRoutinePaused(hora,item,diaSemana,diaMes,pausada){ const d=load(); const k=chaveRotina({hora,item,diaSemana,diaMes}); const alvo=(d.routines||[]).find(r=>chaveRotina(r)===k); if(alvo){ if(pausada){ alvo.pausada=true; alvo.pausadaEm=new Date().toISOString(); delete alvo.retomadaEm; } else { delete alvo.pausada; delete alvo.pausadaEm; alvo.retomadaEm=new Date().toISOString(); } save(d); } return {found:!!alvo,pausada:!!pausada,routines:d.routines||[]}; } // v190: carimbo da decisao
 // v210: carimbo de criacao/retomada da rotina vale de verdade. Antes a
@@ -504,9 +528,9 @@ function juntarMemoria(local,remota){
   for(const e of (remota.rotinasApagadas||[])){ if(e&&e.chave)registrarLapide(d,'rotinasApagadas',e.chave,null,e.at); } // v189
   for(const e of (remota.tarefasCanceladas||[])){ if(e&&e.chave)registrarLapide(d,'tarefasCanceladas',e.chave,{grupo:e.grupo||'',id:e.id},e.at); } // v195: id sobrevive ao merge
   d.routines=d.routines.filter(r=>!lapideRotina(d,chaveRotina(r),rotinaVivaEm(r))); /* v214 */
-  d.pending=d.pending.filter(x=>x.done||!lapideTarefa(d,x.item,x.grupo||'',x.at,x.id)); // v195
+  d.pending=d.pending.filter(x=>x.done||!lapideTarefa(d,x.item,x.grupo||'',tarefaVivaEm(x),x.id)); // v195; v215: refeita depois da lapide do banco fica
   for(const p of (remota.pending||[])){
-    if(!p||!p.item||lapideTarefa(d,p.item,p.grupo||'',p.at,p.id))continue; // v195
+    if(!p||!p.item||lapideTarefa(d,p.item,p.grupo||'',tarefaVivaEm(p),p.id))continue; // v195; v215: refeita do banco entra
     const _pid=idTarefaOk(p.id);
     const ex=(_pid?d.pending.find(x=>x.id===_pid):null)||d.pending.find(x=>(!_pid||!x.id)&&k(x.item)===k(p.item)&&(!p.grupo||x.grupo===p.grupo)); // v186: copia de outro grupo nao funde; v194: pelo id quando tem; v197: texto igual com id diferente e outra copia — merge nao funde nem fecha a igual aberta
     if(!ex){ if(!_pid||d.pending.some(x=>x.id===_pid))p.id=novoIdTarefa(); d.pending.push(p); }
@@ -516,8 +540,10 @@ function juntarMemoria(local,remota){
       // fechamento local reabre (o refaz sobrevive ao reinicio).
       const _exRef=Date.parse(ex.refeitaEm||''), _pRef=Date.parse(p.refeitaEm||''), _pDone=Date.parse(p.doneAt||''), _exDone=Date.parse(ex.doneAt||'');
       if(p.done&&!ex.done&&!(Number.isFinite(_exRef)&&!(Number.isFinite(_pDone)&&_pDone>_exRef))){ ex.done=true; ex.status=p.status||'concluida'; ex.doneAt=p.doneAt||ex.doneAt; if(p.result)ex.result=p.result; }
-      else if(!p.done&&ex.done&&Number.isFinite(_pRef)&&!(Number.isFinite(_exDone)&&_exDone>_pRef)){ ex.done=false; ex.status='pendente'; ex.tentativas=0; ex.refeitaEm=p.refeitaEm; delete ex.doneAt; delete ex.result; delete ex.proximaTentativa; } }
+      else if(!p.done&&ex.done&&Number.isFinite(_pRef)&&!(Number.isFinite(_exDone)&&_exDone>_pRef)){ ex.done=false; ex.status='pendente'; ex.tentativas=0; ex.refeitaEm=p.refeitaEm; delete ex.doneAt; delete ex.result; delete ex.proximaTentativa; }
+      else if(!p.done&&!ex.done&&Number.isFinite(_pRef)&&!(Number.isFinite(_exRef)&&_exRef>=_pRef))ex.refeitaEm=p.refeitaEm; } // v215: refaz mais novo do banco vale na copia local aberta
   }
+  limparLapidesTarefaVencidas(d); // v215: lapide antiga do banco nao fica pra derrubar a refeita na pagina
   for(const r of (remota.results||[])){
     if(r&&r.item&&r.result&&!d.results.some(x=>mesmoResultado(x,r.item,r.result,r.id,r.grupo)))d.results.push(r); // v197: resultado igual de outra copia fica
   }
