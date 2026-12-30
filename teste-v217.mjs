@@ -27,7 +27,8 @@ const mock = http.createServer((req, res) => {
   req.on('end', () => {
     pedidos.push(corpo);
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'Aprendizado de teste com base nas fontes.' }] } }] }));
+    const textoMock=/Autoteste rigoroso/.test(corpo)?'RESULTADO: APROVADO\nACERTOS: 3/3\nFALHAS: nenhuma':'Aprendizado de teste com base nas fontes.';
+    res.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: textoMock }] } }] }));
   });
 });
 await new Promise(r => mock.listen(0, '127.0.0.1', r));
@@ -47,7 +48,7 @@ async function chat(text) {
 try {
   let health = null;
   for (let i = 0; i < 50; i++) { try { const h = await fetch(`http://127.0.0.1:${porta}/health`); if (h.ok) { health = await h.json(); break; } } catch {} await espera(200); }
-  confere('health v220 com estudo', health && health.versao === 'v220' && health.estudoOcioso && health.estudoOcioso.maxDia === 6, JSON.stringify(health && health.estudoOcioso));
+  confere('health v221 com estudo', health && health.versao === 'v221' && health.estudoOcioso && health.estudoOcioso.maxDia === 6, JSON.stringify(health && health.estudoOcioso));
   const st = await (await fetch(`http://127.0.0.1:${porta}/estudo`)).json();
   confere('GET /estudo regra honesta', st.estudo.ativo === true && /Render Free dorme/.test(st.estudo.regra));
   const r0 = await chat('o que voce estudou?');

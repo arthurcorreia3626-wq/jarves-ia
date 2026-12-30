@@ -345,7 +345,7 @@ export function reservarEstudoOcioso({ultimoUsoMs=0,chatsAtivos=0,tarefasDevidas
   d.estudoOcioso=e; save(d);
   return {ok:true,motivo:'reservado',estado:statusEstudo(e,cfg,agora)};
 }
-export function concluirEstudoOcioso({tema,resumo,fontes}={}){
+export function concluirEstudoOcioso({tema,resumo,fontes,autoteste}={}){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
   e.estudando=false; e.ultimoTema=String(tema||e.ultimoTema||'').slice(0,120);
   e.ultimoResumo=sanitizePromptText(resumo||'',1200).trim()||null;
@@ -353,6 +353,7 @@ export function concluirEstudoOcioso({tema,resumo,fontes}={}){
     .map(f=>({titulo:sanitizePromptText(f.titulo||f.url,160),url:String(f.url).slice(0,500)}));
   e.ultimoErro=null; e.atualizadoEm=agora.toISOString();
   e.ultimoEstudoConcluidoEm=agora.toISOString(); // v218: estudo novo nasce nao visto (aviso pendente ate ele voltar)
+  if(autoteste)e.ultimoAutoteste=autoteste; // v221: so chega aqui aprovado no autoteste
   d.estudoOcioso=e;
   if(e.ultimoResumo){
     upsertSemantic(d,{chave:'estudo ocioso '+e.ultimoTema,valor:'Estudei sozinha ('+e.ultimoTema+'): '+e.ultimoResumo,fonte:'estudo-ocioso',confianca:0.75});
@@ -401,9 +402,10 @@ export function marcarResultadosVistos(ateEm){
   const nao=resultadosNaoVistos();
   return {ok:true,resultadosVistosEm:String(d.resultadosVistosEm||''),naoVistos:nao.quantidade};
 }
-export function falharEstudoOcioso(erro){
+export function falharEstudoOcioso(erro,autoteste){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
   e.estudando=false; e.ultimoErro=sanitizePromptText(erro||'falhou',240); e.atualizadoEm=agora.toISOString();
+  if(autoteste)e.ultimoAutoteste=autoteste; // v221: reprovacao fica registrada, resumo velho nao e trocado
   d.estudoOcioso=e; save(d); return {ok:false,estado:statusEstudo(e,configEstudo(),agora)};
 }
 
@@ -707,8 +709,11 @@ function juntarMemoria(local,remota){
     if(_donoEstudo!==base&&_donoEstudo.ultimoResumo){
       base.ultimoTema=_donoEstudo.ultimoTema; base.ultimoResumo=_donoEstudo.ultimoResumo;
       base.fontes=_donoEstudo.fontes; base.ultimoEstudoConcluidoEm=_donoEstudo.ultimoEstudoConcluidoEm;
+      base.ultimoAutoteste=_donoEstudo.ultimoAutoteste||base.ultimoAutoteste; // v221
     }
     if(String(er.ultimoEstudoEm||'')>String(base.ultimoEstudoEm||''))base.ultimoEstudoEm=er.ultimoEstudoEm;
+    const _atL=String((el.ultimoAutoteste||{}).quando||''), _atR=String((er.ultimoAutoteste||{}).quando||'');
+    if(_atR>_atL)base.ultimoAutoteste=er.ultimoAutoteste; else if(_atL>_atR)base.ultimoAutoteste=el.ultimoAutoteste; // v221: autoteste mais novo vence
     const _vistoL=String(el.estudoVistoEm||''), _vistoR=String(er.estudoVistoEm||'');
     base.estudoVistoEm=(_vistoR>_vistoL?_vistoR:_vistoL)||null;
     const _decL=String(el.estudoVistoDecididoEm||''), _decR=String(er.estudoVistoDecididoEm||'');

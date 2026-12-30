@@ -1,4 +1,4 @@
-// v220 resultado de tarefa/rotina entregue UMA vez de verdade: visto no
+// v221 resultado de tarefa/rotina entregue UMA vez de verdade: visto no
 // servidor (resultadosVistosEm), migracao sem reanunciar resultado velho,
 // chat entrega o pronto nao visto uma vez (falha rotulada), POST
 // /results/visto idempotente/so pra frente/com teto, sync devolve o visto
@@ -32,7 +32,7 @@ const mockDb = http.createServer((req, res) => {
 });
 await new Promise(r => mockDb.listen(0, '127.0.0.1', r));
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarves-v220-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarves-v221-'));
 const espera = ms => new Promise(r => setTimeout(r, ms));
 let portaSeq = 18720;
 async function subir(memInicial, envExtra = {}) {
@@ -70,7 +70,7 @@ async function esperarNaoVistos(s, n) {
 try {
   // --- migracao: resultado velho (sem campo) nao vira aviso novo ---
   let s = await subir(memBase({ results: [resultadoVelho] }));
-  confere('health v220', s.health?.versao === 'v220', JSON.stringify(s.health?.versao));
+  confere('health v221', s.health?.versao === 'v221', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   confere('pagina adota visto do servidor e marca visto',
     pagina.includes('/results/visto') && pagina.includes('vistoServidor') && pagina.includes('vistoEfetivo'));

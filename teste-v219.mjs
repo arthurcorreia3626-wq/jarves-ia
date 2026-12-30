@@ -61,7 +61,7 @@ const memVazia = () => ({ facts: [], pending: [], logs: [], versaoMemoria: 1 });
 try {
   // --- sync inicial aparelho -> servidor + pagina ---
   let s = await subir(memVazia());
-  confere('health v220', s.health?.versao === 'v220', JSON.stringify(s.health?.versao));
+  confere('health v221', s.health?.versao === 'v221', JSON.stringify(s.health?.versao));
   const pagina = await (await fetch(`http://127.0.0.1:${s.porta}/`)).text();
   confere('pagina sincroniza a continua (snapshot + rota + aviso unico)',
     pagina.includes('jarvesMemoriaContinua') && pagina.includes('/memory/continua/sync')
@@ -73,7 +73,7 @@ try {
 
   let r = await s.post('/memory/continua/sync', { memoriaContinua: snapshotAparelho(), esquecidos: [] });
   confere('sync inicial restaura 4 itens (episodio/semantica/preferencia/correcao)',
-    r.ok && r.versao === 'v220' && r.restaurados === 4 && r.counts.total === 4, JSON.stringify(r.counts));
+    r.ok && r.versao === 'v221' && r.restaurados === 4 && r.counts.total === 4, JSON.stringify(r.counts));
   confere('resposta traz a continua fundida', r.memoriaContinua.episodios[0].resumo.includes('Estudei sozinha')
     && r.memoriaContinua.preferencias[0].valor.includes('curta') && r.memoriaContinua.semantica[0].texto.includes('Achadinhos'));
   confere('resposta nao expoe token/contas/idempotency',

@@ -53,6 +53,8 @@ export function estadoEstudoPadrao() {
     // ja avisado/visto por ele (so anda pra frente, nunca volta).
     ultimoEstudoConcluidoEm: null, estudoVistoEm: null, estudoVistoDecididoEm: null,
     estudando: false, atualizadoEm: null,
+    // v221: autoteste do estudo (so guarda como aprendido se passar).
+    ultimoAutoteste: null,
   };
 }
 
@@ -66,6 +68,18 @@ export function normalizarEstadoEstudo(bruto, agora = new Date()) {
   e.fontes = e.fontes.filter(f => f && f.url).slice(0, 5)
     .map(f => ({ titulo: sanitizePromptText(f.titulo || f.url, 160), url: String(f.url).slice(0, 500) }));
   e.estudando = !!e.estudando;
+  // v221: autoteste saneado (aprovado/acertos/tentativas/quando/falhas).
+  if (e.ultimoAutoteste && typeof e.ultimoAutoteste === 'object') {
+    const a = e.ultimoAutoteste;
+    e.ultimoAutoteste = {
+      aprovado: !!a.aprovado,
+      acertos: Math.max(0, Math.min(3, Number(a.acertos) || 0)),
+      tentativas: Math.max(1, Math.min(2, Number(a.tentativas) || 1)),
+      quando: a.quando ? String(a.quando).slice(0, 40) : null,
+      falhas: (Array.isArray(a.falhas) ? a.falhas : []).slice(0, 5)
+        .map(f => sanitizePromptText(f, 160)).filter(Boolean),
+    };
+  } else e.ultimoAutoteste = null;
   // v218 migracao: estudo da v217 nao tinha carimbo de conclusao; vale o
   // carimbo da reserva daquele estudo (ultimoEstudoEm). Derivado aqui e
   // gravado no proximo save, entao nao muda depois (falha seguinte nao
@@ -125,6 +139,61 @@ export function statusEstudo(estado, cfg = configEstudo(), agora = new Date()) {
     ultimoEstudoConcluidoEm: e.ultimoEstudoConcluidoEm,
     estudoVistoEm: e.estudoVistoEm, estudoVistoDecididoEm: e.estudoVistoDecididoEm,
     avisoPendente: avisoPendenteEstudo(e, agora),
+    ultimoAutoteste: e.ultimoAutoteste,
     regra: 'Estuda so ociosa (sem uso ha ' + cfg.ociosoMin + ' min, sem chat/tarefa), no maximo ' + cfg.maxDia + '/dia e a cada ' + cfg.intervaloMin + ' min, fontes gratis. Render Free dorme sem trafego: estudo roda enquanto o servidor estiver acordado, nao 24h continuo.',
   };
+}
+
+
+// ===== v221: autoteste do estudo (ordem dele 29/12: testar tudo que
+// aprender ate conseguir de verdade, so entao guardar como aprendido) =====
+// Antes o estudo ocioso guardava o resumo direto na memoria, sem conferir:
+// numero inventado ou afirmacao sem fonte virava "aprendizado". Agora o
+// resumo so e concluido se passar no autoteste: (1) trava deterministica
+// (numero/%/link que nao esta nas fontes, promessa de lucro = falha, sem
+// depender do modelo) e (2) prova de 3 perguntas tiradas das fontes,
+// respondidas SO com o resumo. Reprovou: refaz uma vez corrigindo as
+// falhas e testa de novo; reprovou de novo: NAO guarda como aprendido.
+export function falhasDeterministicasEstudo(resumo, trechosTexto) {
+  const texto = String(resumo || '');
+  const fontes = String(trechosTexto || '');
+  const falhas = [];
+  const normNum = n => String(n).replace(/\./g, '').replace(',', '.');
+  const numerosFontes = new Set(
+    [...fontes.matchAll(/\d+(?:[.,]\d+)?/g)].map(m => normNum(m[0])));
+  for (const m of texto.matchAll(/(R\$\s*)?(\d+(?:[.,]\d+)?)(\s*%)?/g)) {
+    const bruto = m[2], valor = Number(normNum(bruto));
+    const relevante = !!m[1] || !!m[3] || /[.,]/.test(bruto) || valor > 10;
+    if (!relevante) continue; // enumeracao da lista (1, 2, 3...) nao e fato
+    if (!numerosFontes.has(normNum(bruto))) {
+      falhas.push('numero sem fonte: ' + (m[1] || '') + bruto + (m[3] || ''));
+    }
+  }
+  for (const m of texto.matchAll(/https?:\/\/[^\s)]+/g)) {
+    if (!fontes.includes(m[0])) falhas.push('link sem fonte: ' + m[0].slice(0, 80));
+  }
+  if (/garantid|lucro certo|sem risco|certeza de (lucro|venda)|vai vender com certeza/i.test(texto)) {
+    falhas.push('promessa de resultado sem base nas fontes');
+  }
+  return [...new Set(falhas)].slice(0, 5);
+}
+
+// Le o veredito da prova (formato pedido no prompt) e junta com a trava
+// deterministica. Sem veredito legivel = reprovado (nunca aprova no escuro).
+export function avaliarAutotesteEstudo(veredito, resumo, trechosTexto) {
+  const t = String(veredito || '');
+  const falhas = falhasDeterministicasEstudo(resumo, trechosTexto);
+  const mAcertos = t.match(/ACERTOS:\s*(\d)\s*\/\s*3/i);
+  const acertos = mAcertos ? Math.min(3, Number(mAcertos[1])) : 0;
+  const mFalhas = t.match(/FALHAS:\s*(.+)/i);
+  const falhasProva = mFalhas && !/^\s*(nenhuma|nenhum|nada)\b/i.test(mFalhas[1])
+    ? [sanitizePromptText(mFalhas[1], 160)] : [];
+  if (!/RESULTADO:\s*(APROVADO|REPROVADO)/i.test(t)) {
+    falhas.push('autoteste sem resultado legivel');
+  } else if (/RESULTADO:\s*REPROVADO/i.test(t)) {
+    falhas.push(...(falhasProva.length ? falhasProva : ['reprovou na prova das fontes']));
+  }
+  if (acertos < 3 && !falhas.length) falhas.push('acertou ' + acertos + '/3 na prova das fontes');
+  const aprovado = /RESULTADO:\s*APROVADO/i.test(t) && acertos >= 3 && falhas.length === 0;
+  return { aprovado, acertos, falhas: [...new Set(falhas)].slice(0, 5) };
 }
