@@ -14,5 +14,5 @@
     "test": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node testes.mjs && node testes-memoria-remota.mjs && node testes-backend.mjs && node testes-memoria-continua.mjs && node testes-backend-completo.mjs"
   },
   "type": "module",
-  "version": "1.0.209"
+  "version": "1.0.210"
 }
