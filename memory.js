@@ -1,6 +1,7 @@
 import fs from 'fs';
 import { OWNER_ID, redactSecrets, sanitizePromptText, sanitizeSessionId } from './backend.js';
 import { addEpisode, contextFromMemory, correctMemory, ensureContinuousMemory, forgetContinuous, mergeContinuousMemory, recallMemory, upsertPreference, upsertSemantic } from './memoria-continua.js';
+import { configEstudo, normalizarEstadoEstudo, podeEstudar, statusEstudo } from './estudo-ocioso.js';
 const FILE = process.env.JARVES_MEMORY_FILE || new URL('./memory.json', import.meta.url).pathname;
 // v98: gravacao atomica (tmp + rename) pra nunca corromper a
 // memoria se o servidor cair no meio; backup .bak validado antes de trocar;
@@ -293,6 +294,41 @@ export function rememberPreference(input,scope={}){ const d=load(); const prefer
 export function correctContinuousMemory(input,scope={}){ const d=load(); const correcao=correctMemory(d,input,scope); save(d); return {ok:!!correcao,correcao}; }
 export function recallContinuousMemory(query,scope={},limit=12){ return recallMemory(load(),query,scope,limit); }
 
+// v217 estudo ocioso: estado persistente (local + banco externo via save).
+// Reserva conta ANTES de pesquisar: falha/pausa tambem gasta a vaga do dia,
+// entao o teto diario vale mesmo com reinicio no meio.
+export function estudoOciosoStatus(){ return statusEstudo(load().estudoOcioso, configEstudo()); }
+export function marcarUsoJarves(){ const d=load(); const e=normalizarEstadoEstudo(d.estudoOcioso); e.ultimoUsoEm=new Date().toISOString(); e.atualizadoEm=e.ultimoUsoEm; d.estudoOcioso=e; save(d); return e; }
+export function reservarEstudoOcioso({ultimoUsoMs=0,chatsAtivos=0,tarefasDevidas=0,tema=null}={}){
+  const d=load(); const cfg=configEstudo(); const agora=new Date();
+  const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
+  const decisao=podeEstudar({estado:e,agora,ultimoUsoMs,chatsAtivos,tarefasDevidas,cfg});
+  if(!decisao.pode){ d.estudoOcioso=e; save(d); return {ok:false,...decisao,estado:statusEstudo(e,cfg,agora)}; }
+  e.estudando=true; e.feitosHoje+=1; e.total+=1; e.ultimoEstudoEm=agora.toISOString();
+  e.proximoEm=new Date(agora.getTime()+cfg.intervaloMin*60000).toISOString();
+  e.ultimoTema=tema?String(tema).slice(0,120):e.ultimoTema; e.ultimoErro=null; e.atualizadoEm=agora.toISOString();
+  d.estudoOcioso=e; save(d);
+  return {ok:true,motivo:'reservado',estado:statusEstudo(e,cfg,agora)};
+}
+export function concluirEstudoOcioso({tema,resumo,fontes}={}){
+  const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
+  e.estudando=false; e.ultimoTema=String(tema||e.ultimoTema||'').slice(0,120);
+  e.ultimoResumo=sanitizePromptText(resumo||'',1200).trim()||null;
+  e.fontes=(Array.isArray(fontes)?fontes:[]).filter(f=>f&&f.url).slice(0,5)
+    .map(f=>({titulo:sanitizePromptText(f.titulo||f.url,160),url:String(f.url).slice(0,500)}));
+  e.ultimoErro=null; e.atualizadoEm=agora.toISOString(); d.estudoOcioso=e;
+  if(e.ultimoResumo){
+    upsertSemantic(d,{chave:'estudo ocioso '+e.ultimoTema,valor:'Estudei sozinha ('+e.ultimoTema+'): '+e.ultimoResumo,fonte:'estudo-ocioso',confianca:0.75});
+    addEpisode(d,{tipo:'evento',resumo:'Estudo ocioso sobre '+e.ultimoTema+': '+e.ultimoResumo.slice(0,500),importancia:3,fonte:'estudo-ocioso',tags:['estudo','ocioso']});
+  }
+  save(d); return {ok:true,estado:statusEstudo(e,configEstudo(),agora)};
+}
+export function falharEstudoOcioso(erro){
+  const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
+  e.estudando=false; e.ultimoErro=sanitizePromptText(erro||'falhou',240); e.atualizadoEm=agora.toISOString();
+  d.estudoOcioso=e; save(d); return {ok:false,estado:statusEstudo(e,configEstudo(),agora)};
+}
+
 // v141: marca a tarefa que esta sendo feita agora (status visivel na fila)
 export function iniciarTarefa(item,id){ const d=load(); const p=acharTarefa(d,item,id); /* v194 */
   if(p){ p.status='fazendo'; p.iniciadaEm=new Date().toISOString(); }
@@ -575,6 +611,15 @@ function juntarMemoria(local,remota){
     const porChave=new Map((d.idempotency||[]).map(r=>[r.key,r]));
     for(const r of remota.idempotency){ if(r&&r.key&&Date.parse(r.expiresAt||'')>Date.now()){ const ex=porChave.get(r.key); if(!ex||String(r.createdAt||'')>String(ex.createdAt||''))porChave.set(r.key,r); } }
     d.idempotency=[...porChave.values()].slice(-200);
+  }
+  // v217: estudo ocioso do banco nao volta pra tras (teto do dia nao reseta
+  // no reinicio): fica o estado mais novo e, no mesmo dia, o maior feitosHoje.
+  if(remota.estudoOcioso){
+    const el=normalizarEstadoEstudo(d.estudoOcioso), er=normalizarEstadoEstudo(remota.estudoOcioso);
+    const base=String(er.atualizadoEm||'')>String(el.atualizadoEm||'')?er:el;
+    if(el.dia===er.dia)base.feitosHoje=Math.max(el.feitosHoje,er.feitosHoje);
+    base.total=Math.max(el.total,er.total); base.estudando=false; // processo novo: ninguem esta estudando
+    d.estudoOcioso=base;
   }
   // v140: campo novo que so existe no banco nao some no merge (casa, contas,
   // preferencias futuras). Campo local existente nunca e sobrescrito as cegas.
