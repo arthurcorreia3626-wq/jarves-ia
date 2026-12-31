@@ -1,3 +1,4 @@
+// v243: fila de passos unicos (um de cada vez, sem lista que trava ele).
 // v241: visao Jarves completo (ordem dele 31/12, texto trazido de outra IA):
 // 6 sistemas (Core, Memoria, Voz, Visao, Controle, Autonomia) com estado
 // REAL derivado do servidor — nada fingido. Processamento pesado na nuvem
@@ -42,8 +43,42 @@ export function inventarioSistemas(e = {}) {
   ];
   return {
     versao: e.versao || null,
+    filaPassos: filaPassosUnicos(e),
     aparelho: 'Samsung Galaxy A07 4GB RAM — pesado na nuvem, leve no celular',
     sistemas, evolucao,
     regra: 'autonomia alta com aprovação dele pra dinheiro, compra, mensagem importante e ação sensível; senha/chave nunca no chat; um robô só, fundo vazio até pedir montar objeto 3D',
   };
+}
+
+// v243: fila priorizada pelo nucleo que falta. Estado vem do servidor;
+// o que ele ja fez no aparelho (APK/voz) a pagina guarda e pula.
+export function filaPassosUnicos(e = {}) {
+  const fila = [];
+  fila.push({ id: 'apk', titulo: 'Instalar o app Android e testar no celular',
+    passo: 'Baixa https://jarves-ia.onrender.com/jarves.apk, instala por cima sem apagar dados, abre a Jarves dentro do app e fala “testa celular”.',
+    feitoQuando: 'o “testa celular” dentro do app mostrar tudo certo (ou a primeira permissão que faltar)',
+    verificavelServidor: false });
+  fila.push({ id: 'voz', titulo: 'Ouvir a voz de mordomo no teu Galaxy A07',
+    passo: 'Fecha e abre a Jarves no celular e fala “testar voz”.',
+    feitoQuando: 'tu ouvir a voz masculina rápida e me dizer se prestou',
+    verificavelServidor: false });
+  if (!e.groqAtiva) fila.push({ id: 'groq', titulo: 'Ligar a IA de reserva grátis (Groq)',
+    passo: 'Cria a chave grátis no console.groq.com e cola só no Render, em Environment, nome GROQ_API_KEY. Nunca no chat.',
+    feitoQuando: 'o /health mostrar groq:true (eu confiro sozinha)',
+    verificavelServidor: true });
+  if (!e.bancoPermanente) fila.push({ id: 'banco', titulo: 'Memória permanente de verdade',
+    passo: 'Cria o banco grátis (ex.: Upstash Redis) e cola JARVES_DB_URL e JARVES_DB_TOKEN só no Render. Nunca no chat.',
+    feitoQuando: 'a persistência sair de “local-degradado” (eu confiro sozinha)',
+    verificavelServidor: true });
+  if (!e.googleConectado) fila.push({ id: 'google', titulo: 'Conectar tua conta Google',
+    passo: e.googleConfigurado
+      ? 'Fala “conectar google” e confirma só na tela oficial do Google.'
+      : 'Primeiro os valores do cliente Google só no Render; depois fala “conectar google” e confirma na tela oficial.',
+    feitoQuando: 'eu ler tua agenda/emails com tua aprovação nas escritas',
+    verificavelServidor: true });
+  fila.push({ id: 'casa', titulo: 'Casa no Wi-Fi (Mibo/Google Home)',
+    passo: 'No Wi-Fi de casa, fala “conectar casa tudo” e aprova aparelho por aparelho; câmera cadastra só no app Mibo oficial.',
+    feitoQuando: 'as câmeras aparecerem vinculadas e tu aprovar cada uma',
+    verificavelServidor: false });
+  return fila;
 }
