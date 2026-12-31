@@ -544,6 +544,143 @@ export function vigilanciasDevidas(){
     &&(v.conferenciasDia||0)<VIGILANCIA_MAX_DIA);
 }
 
+// v236: PERGUNTA PENDENTE (nucleo tarefas sozinha / nao perder o pedido).
+// Pergunta do /chat que falhou por cota 429/timeout do provedor (sem Groq
+// que respondesse) nao se perde mais: fica guardada no MESMO documento de
+// memoria das tarefas/resultados (mesmo save atomico, mesmo banco remoto),
+// o servidor tenta de novo sozinho com espacamento crescente e teto de
+// tentativas, e a resposta (ou o aviso honesto de falha) entra em
+// d.results — entrega UMA vez pelo mecanismo v220, sem reanunciar.
+// Cancelar registra lapide (perguntasCanceladas, padrao v189/v223): copia
+// antiga do banco nao ressuscita a cancelada; pergunta igual mandada de
+// novo depois ganha id novo e nao e barrada. Resultado ja entregue tambem
+// barra a copia pendente antiga no merge (nao responde duas vezes).
+export const PERGUNTA_PENDENTE_MAX=5;
+export const PERGUNTA_PENDENTE_MAX_TENTATIVAS=6;
+function esperaPerguntaPendenteMs(tentativas){
+  // JARVES_PERGUNTA_ESPERA_MS so encurta a espera (teste local); sem a
+  // variavel vale o espacamento de producao, crescente pra nao martelar
+  // a cota gratis: 2, 5, 10, 20, 40 e 60 min.
+  const base=Number(process.env.JARVES_PERGUNTA_ESPERA_MS);
+  if(Number.isFinite(base)&&base>0)
+    return Math.min(3600000,Math.max(250,Math.round(base)))*Math.max(1,tentativas);
+  const mins=[2,5,10,20,40,60];
+  return mins[Math.min(Math.max(1,tentativas),mins.length)-1]*60000;
+}
+function normalizarPerguntaPendente(x,agora){
+  if(!x||typeof x!=='object')return null;
+  const pergunta=String(x.pergunta||'').trim().slice(0,4000); if(!pergunta)return null;
+  const id=idTarefaOk(x.id); if(!id)return null;
+  return { id, pergunta,
+    historico:String(x.historico||'').slice(0,3000),
+    sessionId:sanitizeSessionId(x.sessionId),
+    semFontes:!!x.semFontes,
+    criadaEm:carimboOk(x.criadaEm)||agora.toISOString(),
+    atualizadaEm:carimboOk(x.atualizadaEm)||carimboOk(x.criadaEm)||agora.toISOString(),
+    tentativas:Math.max(1,Math.min(PERGUNTA_PENDENTE_MAX_TENTATIVAS,parseInt(x.tentativas,10)||1)),
+    proximaTentativaEm:carimboOk(x.proximaTentativaEm)||new Date(agora.getTime()+esperaPerguntaPendenteMs(1)).toISOString(),
+    ultimoErro:String(x.ultimoErro||'').slice(0,200) };
+}
+function perguntasPendentesDe(d,agora){
+  const lista=(Array.isArray(d.perguntasPendentes)?d.perguntasPendentes:[])
+    .map(x=>normalizarPerguntaPendente(x,agora)).filter(Boolean);
+  const vistas=new Set(); const unicas=[];
+  for(const p of lista){ if(vistas.has(p.id))continue; vistas.add(p.id); unicas.push(p); }
+  const entregues=new Set((d.results||[]).map(r=>String((r&&r.id)||'')));
+  return unicas
+    .filter(p=>!entregues.has('perg-res-'+p.id)) // ja respondida/esgotada: copia antiga nao roda de novo
+    .filter(p=>!(d.perguntasCanceladas||[]).some(e=>e&&(e.id===p.id||e.chave===p.id)&&(!e.at||e.at>=p.criadaEm))) // lapide vence copia antiga
+    .sort((a,b)=>String(a.criadaEm).localeCompare(String(b.criadaEm)))
+    .slice(0,20);
+}
+export function listarPerguntasPendentes(){ return perguntasPendentesDe(load(),new Date()); }
+export function guardarPerguntaPendente({pergunta,historico,sessionId,semFontes,erro}={}){
+  const d=load(); const agora=new Date();
+  const limpa=sanitizePromptText(pergunta||'',4000).trim();
+  const lista=perguntasPendentesDe(d,agora);
+  if(limpa.length<2)return {ok:false,motivo:'curta',perguntas:lista};
+  const k=chaveFato(limpa);
+  const existente=lista.find(p=>chaveFato(p.pergunta)===k);
+  if(existente)return {ok:false,motivo:'duplicada',pergunta:existente,perguntas:lista};
+  if(lista.length>=PERGUNTA_PENDENTE_MAX)return {ok:false,motivo:'teto',perguntas:lista};
+  const nova=normalizarPerguntaPendente({
+    id:'perg-'+agora.getTime().toString(36)+Math.random().toString(36).slice(2,7),
+    pergunta:limpa,historico:String(historico||'').slice(0,3000),
+    sessionId,semFontes:!!semFontes,criadaEm:agora.toISOString(),
+    atualizadaEm:agora.toISOString(),tentativas:1,
+    proximaTentativaEm:new Date(agora.getTime()+esperaPerguntaPendenteMs(1)).toISOString(),
+    ultimoErro:redactSecrets(erro||'').slice(0,200)},agora);
+  lista.push(nova); d.perguntasPendentes=lista; save(d);
+  return {ok:true,pergunta:nova,perguntas:lista};
+}
+export function perguntasPendentesDevidas(){
+  const agora=new Date();
+  return perguntasPendentesDe(load(),agora)
+    .filter(p=>Date.parse(p.proximaTentativaEm||'')<=agora.getTime()
+      &&p.tentativas<PERGUNTA_PENDENTE_MAX_TENTATIVAS);
+}
+function entregarResultadoPergunta(d,p,texto,erro){
+  if(!Array.isArray(d.results))d.results=[];
+  const id='perg-res-'+p.id;
+  if(d.results.some(r=>r&&r.id===id))return null; // entregue uma vez so
+  // at sempre depois do visto atual: resultado novo nunca nasce visto (v220)
+  let atMs=Date.now(); const vistoMs=Date.parse(d.resultadosVistosEm||'');
+  if(Number.isFinite(vistoMs)&&atMs<=vistoMs)atMs=vistoMs+1;
+  const at=new Date(atMs).toISOString();
+  d.results.push({item:'Pergunta que ficou pendente: '+p.pergunta.slice(0,300),
+    result:texto,at,id,...(erro?{erro:true}:{})});
+  if(d.results.length>60)d.results=d.results.slice(-60);
+  return at;
+}
+export function concluirPerguntaPendente(id,resposta){
+  const d=load(); const agora=new Date();
+  const lista=perguntasPendentesDe(d,agora);
+  const alvo=lista.find(p=>p.id===id);
+  if(!alvo)return {ok:false,motivo:'sumiu'}; // cancelada enquanto tentava: nao entrega
+  const texto=String(resposta||'').trim().slice(0,6000);
+  if(!texto)return falharPerguntaPendente(id,'resposta vazia do provedor');
+  d.perguntasPendentes=lista.filter(p=>p.id!==id);
+  const resultadoAt=entregarResultadoPergunta(d,alvo,texto,false);
+  addEpisode(d,{tipo:'conversa',resumo:'Senhor Chefe: '+alvo.pergunta.slice(0,300)+' | Jarves (pergunta pendente respondida): '+texto.slice(0,500),importancia:3,fonte:'chat'},{sessionId:alvo.sessionId});
+  save(d); return {ok:true,pergunta:alvo,resultadoAt,perguntas:d.perguntasPendentes};
+}
+export function falharPerguntaPendente(id,erro){
+  const d=load(); const agora=new Date();
+  const lista=perguntasPendentesDe(d,agora);
+  const alvo=lista.find(p=>p.id===id);
+  if(!alvo)return {ok:false,motivo:'sumiu'};
+  alvo.tentativas=Math.min(PERGUNTA_PENDENTE_MAX_TENTATIVAS,(alvo.tentativas||1)+1);
+  alvo.ultimoErro=redactSecrets(erro||'falhou').slice(0,200);
+  alvo.atualizadaEm=agora.toISOString();
+  if(alvo.tentativas>=PERGUNTA_PENDENTE_MAX_TENTATIVAS){
+    d.perguntasPendentes=lista.filter(p=>p.id!==id);
+    const aviso='⚠️ Tentei '+PERGUNTA_PENDENTE_MAX_TENTATIVAS+' vezes responder tua pergunta guardada e nao consegui, Senhor Chefe ('+alvo.ultimoErro+'). Nao vou fingir resposta: manda a pergunta de novo mais tarde que eu tento na hora. Pergunta era: '+alvo.pergunta.slice(0,300);
+    const resultadoAt=entregarResultadoPergunta(d,alvo,aviso,true); // falha rotulada, entregue uma vez (v220)
+    save(d); return {ok:true,esgotou:true,pergunta:alvo,resultadoAt,perguntas:d.perguntasPendentes};
+  }
+  alvo.proximaTentativaEm=new Date(agora.getTime()+esperaPerguntaPendenteMs(alvo.tentativas)).toISOString();
+  d.perguntasPendentes=lista; save(d);
+  return {ok:true,esgotou:false,pergunta:alvo,perguntas:lista};
+}
+export function cancelarPerguntaPendente(alvoTexto){
+  const d=load(); const agora=new Date();
+  const lista=perguntasPendentesDe(d,agora);
+  const texto=String(alvoTexto||'').trim();
+  const tn=texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let alvos=[];
+  if(/^(todas|todos|tudo)$/.test(tn))alvos=lista.slice();
+  else if(/^\d+$/.test(texto)){ const n=parseInt(texto,10); if(n>=1&&n<=lista.length)alvos=[lista[n-1]]; }
+  else if(texto.length>=3){ const norm=x=>chaveFato(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const k=norm(texto);
+    alvos=lista.filter(p=>norm(p.pergunta)===k);
+    if(!alvos.length)alvos=lista.filter(p=>norm(p.pergunta).includes(k)); }
+  if(!alvos.length)return {ok:false,motivo:'nao-achei',perguntas:lista};
+  const ids=new Set(alvos.map(p=>p.id));
+  d.perguntasPendentes=lista.filter(p=>!ids.has(p.id));
+  alvos.forEach(p=>registrarLapide(d,'perguntasCanceladas',p.id,{id:p.id},agora.toISOString())); // v236: cancelada nao volta de copia antiga
+  save(d); return {ok:true,canceladas:alvos,perguntas:d.perguntasPendentes};
+}
+
 export function falharEstudoOcioso(erro,autoteste){
   const d=load(); const agora=new Date(); const e=normalizarEstadoEstudo(d.estudoOcioso,agora);
   e.estudando=false; e.ultimoErro=sanitizePromptText(erro||'falhou',240); e.atualizadoEm=agora.toISOString();
@@ -878,6 +1015,21 @@ function juntarMemoria(local,remota){
     _vigs=_vigs.filter(v=>!(d.vigilanciasApagadas||[]).some(e=>e&&e.chave===v.chave&&e.at&&e.at>=String(v.atualizadaEm||v.criadaEm||'')));
     if(Array.isArray(d.vigilanciasApagadas))d.vigilanciasApagadas=d.vigilanciasApagadas.filter(e=>!(e&&e.at&&_vigs.some(v=>v.chave===e.chave&&String(v.atualizadaEm||v.criadaEm||'')>e.at)));
     d.vigilancias=_vigs.slice(0,VIGILANCIA_MAX_ATIVAS);
+  }
+  // v236: perguntas pendentes do banco: lapide de cancelamento mais nova
+  // que a copia vence (cancelada nao ressuscita), copia mais nova por id
+  // vence, e pergunta ja entregue (resultado perg-res-*) nao volta pra fila.
+  for(const e of (remota.perguntasCanceladas||[])){ if(e&&e.chave)registrarLapide(d,'perguntasCanceladas',e.chave,{id:e.id},e.at); }
+  { const _agoraMergeP=new Date();
+    let _pergs=perguntasPendentesDe(d,_agoraMergeP);
+    for(const bruto of (remota.perguntasPendentes||[])){
+      const rp=normalizarPerguntaPendente(bruto,_agoraMergeP); if(!rp)continue;
+      const ex=_pergs.find(p=>p.id===rp.id);
+      if(!ex)_pergs.push(rp);
+      else if(String(rp.atualizadaEm||'')>String(ex.atualizadaEm||''))_pergs[_pergs.indexOf(ex)]=rp;
+    }
+    d.perguntasPendentes=_pergs;
+    d.perguntasPendentes=perguntasPendentesDe(d,_agoraMergeP); // reaplica lapide/entregue sobre o junto
   }
   // v220: visto de resultado e o maior dos dois lados — copia antiga do
   // banco nao ressuscita aviso ja visto nem apaga visto mais novo local.
