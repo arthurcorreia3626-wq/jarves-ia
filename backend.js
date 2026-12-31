@@ -217,3 +217,16 @@ export async function runGeminiThenGroq({ gemini, groq, groqEnabled }) {
 export function safeErrorMessage(error, max = 180) {
   return redactSecrets(error?.message || error || 'erro desconhecido').slice(0, max);
 }
+
+// v235: erro pro Senhor Chefe em portugues, nunca JSON cru do provedor
+// (bug digitando na v234: 'meus lembretes' mostrou o JSON do 429 do Gemini).
+export function mensagemErroAmigavel(error) {
+  const m = String(error?.message || error || '').toLowerCase();
+  if (/429|quota|resource_exhausted|exceeded your current quota/.test(m))
+    return '⚠️ Minha cota grátis do Gemini estourou por agora, Senhor Chefe — não é tua culpa. Os comandos prontos (lembrete, alarme, lista, conta, abrir app) continuam funcionando aqui no aparelho. Tenta a pergunta de novo daqui a pouco.';
+  if (/abort|timeout|timed out|passou de \d+s/.test(m))
+    return '⚠️ Demorei demais pra responder, Senhor Chefe. Manda de novo que eu tento outra vez.';
+  if (/fetch failed|network|econn|etimedout|enotfound/.test(m))
+    return '⚠️ Minha ligação com o cérebro caiu, Senhor Chefe. Confere a internet e manda de novo.';
+  return '⚠️ Deu um erro aqui dentro, Senhor Chefe, e não vou fingir resposta. Manda de novo; se repetir, fala “status”.';
+}
