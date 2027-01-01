@@ -1,3 +1,7 @@
+// v246: comandos do nucleo tambem no servidor (teste ao vivo na v245:
+// 'proximo passo' direto no /chat caia no Gemini e inventava 'monitorar
+// comissoes'; na pagina, 'qual o proximo passo?' com pontuacao tambem
+// escapava do comando local). Agora servidor responde da fila real.
 // v243: fila de passos unicos (um de cada vez, sem lista que trava ele).
 // v241: visao Jarves completo (ordem dele 31/12, texto trazido de outra IA):
 // 6 sistemas (Core, Memoria, Voz, Visao, Controle, Autonomia) com estado
@@ -81,4 +85,44 @@ export function filaPassosUnicos(e = {}) {
     feitoQuando: 'as câmeras aparecerem vinculadas e tu aprovar cada uma',
     verificavelServidor: false });
   return fila;
+}
+
+
+// v246: mesmo nucleo da pagina, no servidor — vale pra voz/APK e pra
+// variacao digitada que escapar do comando local. Estado real, sem Gemini.
+export function normalizarComandoNucleo(texto) {
+  return String(texto || '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[!?.…,;:]+$/g, '')
+    .replace(/\s+/g, ' ').trim().replace(/^jarves[, ]+(?!(completo|de verdade)\b)/, ''); // v246 'jarves completo' nao vira so 'completo'
+}
+export function comandoNucleoServidor(texto, estado = {}) {
+  const tn = normalizarComandoNucleo(texto);
+  const inv = inventarioSistemas(estado);
+  const rot = { funcionando: '✅ funcionando', parcial: '🟡 parcial', aguardando: '⏳ aguardando' };
+  if (['proximo passo','qual o proximo passo','qual e o proximo passo','meu proximo passo','passo unico','o que eu faco agora','o que faco agora','e agora o que eu faco'].includes(tn)) {
+    const x = inv.filaPassos[0];
+    if (!x) return { tipo: 'proximo-passo', reply: '✅ Fila zerada, Senhor Chefe — nenhum passo do núcleo pendente no servidor.' };
+    return { tipo: 'proximo-passo', reply: [
+      '👉 Próximo passo único, Senhor Chefe (só este, o resto espera):',
+      '📌 ' + x.titulo, x.passo,
+      '✔️ Tá feito quando: ' + x.feitoQuando + '.',
+      x.verificavelServidor
+        ? 'Eu confiro sozinha no servidor — quando ligar, este passo some da fila sem tu marcar nada.'
+        : 'Na página da Jarves, quando terminar fala “ja fiz” que eu passo pro seguinte. Errou? “volta passo”.',
+      'Faltam ' + inv.filaPassos.length + ' passo(s) no total. Fala “jarves completo” se quiser ver os 6 sistemas.',
+    ].join('\n') };
+  }
+  if (['jarves completo','jarvis completo','modo completo','meus sistemas','sistemas da jarves','visao jarves','jarves de verdade','o que falta pra jarves ficar pronta','o que falta pra voce ficar pronta','o que falta pra ti ficar pronta'].includes(tn)) {
+    const linhas = ['🧠 Jarves completo, Senhor Chefe — 6 sistemas, estado real sem fingir (' + inv.aparelho + '):'];
+    inv.sistemas.forEach(x => linhas.push((rot[x.estado] || x.estado) + ' ' + x.nome + ': ' + x.detalhe + ' → ' + x.proximoPasso));
+    linhas.push('📈 Evolução:');
+    inv.evolucao.forEach(x => linhas.push('• ' + x.etapa + ': ' + (rot[x.estado] || x.estado) + ' — ' + x.detalhe));
+    linhas.push('🛡️ ' + inv.regra);
+    return { tipo: 'jarves-completo', reply: linhas.join('\n') };
+  }
+  if (['status','teu status','seu status','qual teu status','qual o teu status','status da jarves','como tu ta','como voce ta','como vc ta'].includes(tn)) {
+    const resumo = inv.sistemas.map(x => x.nome.split(' — ')[0] + ': ' + (rot[x.estado] || x.estado)).join(' · ');
+    return { tipo: 'status', reply: '📟 Meu status, Senhor Chefe: Jarves ' + (estado.versao || '') + ' no ar, criador e dono Arthur Correia Pereira, o Senhor Chefe.\n' + resumo + '\n👉 Fala “próximo passo” que eu mostro só o passo único que falta agora.' };
+  }
+  return null;
 }
