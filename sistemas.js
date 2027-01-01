@@ -1,3 +1,7 @@
+// v248: instalar APK/assistente/bolinha/ler tela/casa/memoria
+// permanente/minhas ias/versao tambem no servidor, do estado real —
+// pela voz/APK ou variacao que escapar da pagina, o Gemini nao inventa
+// instalacao, permissao, descoberta de Wi-Fi nem vinculo de IA.
 // v247: ajuda/ja fiz/testa tudo/conectar google tambem no servidor
 // (teste ao vivo na v246: 'ajuda' e 'o que voce sabe fazer?' inventavam
 // no Gemini, 'ja fiz' fingia avancar a fila, 'testa tudo' fingia ter
@@ -170,6 +174,46 @@ export function comandoNucleoServidor(texto, estado = {}) {
     if (estado.googleConectado) return { tipo: 'google-estado', reply: '🔗 Google já conectado, Senhor Chefe (leitura de agenda/emails/Drive/YouTube; qualquer escrita só com tua confirmação). Fala “agenda google”, “meus emails”, “meus arquivos” ou “meu canal”.' };
     if (estado.googleConfigurado) return { tipo: 'google-estado', reply: '🔗 Google configurado no servidor, Senhor Chefe — falta só tu confirmar na tela oficial do Google (link “conectar google” na página da Jarves, /auth/google). Senha só na tela do Google, nunca no chat. Depois eu leio agenda/emails/Drive/YouTube e escrita só com tua confirmação.' };
     return { tipo: 'google-estado', reply: '🔗 Google ainda NÃO conectado, Senhor Chefe — e não é nas configurações do app: faltam os valores do cliente Google (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET) colados só no Render, em Environment. Nunca no chat. Depois disso, tu fala “conectar google” e confirma só na tela oficial do Google. Enquanto isso eu não leio tua agenda/emails de verdade.' };
+  }
+  if (['instalar jarves','instala jarves','instalar app','app android','baixar apk','baixar o apk','instalar apk','quero o aplicativo','baixar aplicativo'].includes(tn)) {
+    return { tipo: 'instalar-apk', reply: [
+      '📱 App Android da Jarves, Senhor Chefe: o APK ' + (estado.apkVersao || 'v227') + ' baixa direto daqui: https://jarves-ia.onrender.com/jarves.apk',
+      'Passo único: baixa, instala POR CIMA do antigo sem apagar dados (se o Android perguntar, permite instalar deste navegador), abre a Jarves dentro do app e fala “testa celular”.',
+      'Dentro do app é que valem bolinha sobre outros apps, ler tela, assistente padrão, alarme com app fechado e descoberta da casa no Wi-Fi — cada um com tua permissão no Android. Pela página eu não instalo nada sozinha no teu celular.',
+    ].join('\n') };
+  }
+  if (['assistente padrao','assistente padrão','virar assistente','bolinha','bolinha flutuante','ativar bolinha','ler minha tela','ler tela','le minha tela','ler a tela'].includes(tn)) {
+    return { tipo: 'controle-aparelho', reply: [
+      '📱 Isso é controle do aparelho, Senhor Chefe — só dentro do APK ' + (estado.apkVersao || 'v227') + ' instalado, com tuas permissões no Android:',
+      '🤖 Assistente padrão: dentro do app, fala “assistente padrão” e escolhe a Jarves na tela do Android (segurar início/gesto passa a chamar ela).',
+      '⚙️ Bolinha flutuante: permissão “sobrepor a outros apps” — a bolinha abre meu painel por cima sem sair do app que tu tá usando.',
+      '🖥️ Ler tela: permissão de Acessibilidade — leio a tela só quando tu mandar, nunca escondida.',
+      'Pela página/servidor eu NÃO enxergo tua tela nem viro assistente sozinha. Passo único: instala o APK por cima (https://jarves-ia.onrender.com/jarves.apk), abre dentro do app e fala “testa celular” — ele mostra a primeira permissão que faltar.',
+    ].join('\n') };
+  }
+  if (['conectar casa tudo','conectar casa','minha casa','minhas cameras','conectar mibo','vincular google home','descobrir aparelhos','administrar casa'].includes(tn)) {
+    return { tipo: 'casa-estado', reply: [
+      '🏠 Casa no Wi-Fi, Senhor Chefe — honesto: daqui do servidor eu NÃO enxergo tua rede nem cadastro câmera sozinha.',
+      '📷 Câmera cadastra só no app Mibo Smart oficial (QR/etiqueta + Wi-Fi 2.4 GHz, senha só lá dentro, nunca no chat). Depois vincula a conta Mibo no Google Home, nas telas oficiais.',
+      '📱 Descobrir os aparelhos no Wi-Fi só dentro do APK ' + (estado.apkVersao || 'v227') + ', no Wi-Fi de casa: fala “conectar casa tudo” lá dentro que eu descubro e registro com tua aprovação aparelho por aparelho (bloqueio manual vence).',
+      'Controle de ligar/desligar só conto como feito se o aparelho confirmar. Passo único agora: no Wi-Fi de casa, abre a Jarves dentro do app e fala “conectar casa tudo”.',
+    ].join('\n') };
+  }
+  if (['memoria permanente','memória permanente','banco de memoria','memoria no servidor'].includes(tn)) {
+    return { tipo: 'memoria-permanente', reply: estado.bancoPermanente
+      ? '🗄️ Memória permanente LIGADA, Senhor Chefe: banco externo conectado + cópia no aparelho; sobrevive ao reinício do Render sem precisar abrir no celular.'
+      : '🗄️ Memória permanente ainda NÃO ligada, Senhor Chefe: hoje é memória no servidor + cópia no aparelho (restaura após reinício quando tu abre). O código do banco grátis tá pronto e testado; falta colar JARVES_DB_URL e JARVES_DB_TOKEN só no Render, em Environment — nunca no chat. Quando ligar, eu confiro sozinha e este passo some da fila.' };
+  }
+  if (['minhas ias','minhas ia','quais ias','quais suas ias','quais tuas ias','ia de reserva'].includes(tn)) {
+    return { tipo: 'minhas-ias', reply: [
+      '🤖 Minhas IAs de verdade, Senhor Chefe, sem fingir vínculo:',
+      '🧠 Gemini: ' + (estado.geminiAtivo ? 'ligado — é meu cérebro e minha pesquisa com fontes.' : 'sem chave no servidor agora.'),
+      '🛟 Groq (reserva grátis): ' + (estado.groqAtiva ? 'ligada — entra se o Gemini falhar/acabar a cota.' : 'preparada no código, falta a chave grátis só no Render (GROQ_API_KEY, nunca no chat).'),
+      '⚙️ Muse: NÃO tem ligação direta dentro de mim (não existe pública) — as funções dele eu copio e testo aqui, sem fingir que ele responde por dentro. ChatGPT só com chave grátis dele, que não tá ligada. Manus foi desligado por tua ordem.',
+    ].join('\n') };
+  }
+  if (['qual tua versao','qual sua versao','qual a versao','versao','versao atual','minha versao','atualizar jarves','atualiza jarves','tem versao nova'].includes(tn)) {
+    return { tipo: 'versao', reply: '⚙️ Servidor na Jarves ' + (estado.versao || '') + ', Senhor Chefe (APK baixável ' + (estado.apkVersao || 'v227') + ' — a página sobe de versão sem recompilar o app). Pra recarregar a página limpa sem apagar memória/notas/lista, fala “atualizar jarves” NA PÁGINA aberta no celular; daqui do servidor eu não recarrego teu aparelho.' };
   }
   return null;
 }
