@@ -1,3 +1,8 @@
+// v247: ajuda/ja fiz/testa tudo/conectar google tambem no servidor
+// (teste ao vivo na v246: 'ajuda' e 'o que voce sabe fazer?' inventavam
+// no Gemini, 'ja fiz' fingia avancar a fila, 'testa tudo' fingia ter
+// mandado comando pros modulos e 'conectar google' mandava pra tela
+// errada). Agora respondem do estado real, sem gastar Gemini.
 // v246: comandos do nucleo tambem no servidor (teste ao vivo na v245:
 // 'proximo passo' direto no /chat caia no Gemini e inventava 'monitorar
 // comissoes'; na pagina, 'qual o proximo passo?' com pontuacao tambem
@@ -123,6 +128,48 @@ export function comandoNucleoServidor(texto, estado = {}) {
   if (['status','teu status','seu status','qual teu status','qual o teu status','status da jarves','como tu ta','como voce ta','como vc ta'].includes(tn)) {
     const resumo = inv.sistemas.map(x => x.nome.split(' — ')[0] + ': ' + (rot[x.estado] || x.estado)).join(' · ');
     return { tipo: 'status', reply: '📟 Meu status, Senhor Chefe: Jarves ' + (estado.versao || '') + ' no ar, criador e dono Arthur Correia Pereira, o Senhor Chefe.\n' + resumo + '\n👉 Fala “próximo passo” que eu mostro só o passo único que falta agora.' };
+  }
+
+  if (['ajuda','menu','comandos','teus comandos','seus comandos','o que voce sabe fazer','o que vc sabe fazer','o que tu sabe fazer','o que voce faz','o que vc faz','o que tu faz','para que voce serve','pra que voce serve','pra que tu serve'].includes(tn)) {
+    const x = inv.filaPassos[0];
+    return { tipo: 'ajuda', reply: [
+      '⚙️ O que eu faço de verdade hoje, Senhor Chefe (Jarves ' + (estado.versao || '') + '):',
+      '🧠 Conversar e pesquisar: pergunta normal eu respondo com o Gemini' + (estado.geminiAtivo ? ' ligado' : ' (sem chave no servidor agora)') + '; “pesquisa com fontes ...” traz links das fontes. Conta, capital e piada curta respondo na hora, sem gastar cota.',
+      '🗄️ Memória: “guarda que ...” eu guardo e “o que tu lembra” eu mostro' + (estado.bancoPermanente ? ' (banco permanente ligado).' : ' (cópia no aparelho restaura após reinício; banco permanente ainda falta ligar no Render).'),
+      '🤖 Trabalhar sozinha: “trabalha nisso: ...” faz em segundo plano e entrega o resultado uma vez; “minhas tarefas”, “resultados”, rotinas (“todo dia às 7h trabalha nisso: ...”) e vigilância (“fica de olho em ...”). Render grátis dorme sem tráfego, então não é 24h.',
+      '🎙️ Voz e foto: botão Áudio pra falar comigo, voz masculina de mordomo no servidor (falta tu confirmar no A07) e botão 📷 pra eu olhar uma foto.',
+      '📱 No aparelho/página: lista, dinheiro, notas, agenda, alarmes, abrir YouTube/Instagram/mapa e os atalhos da barra. Bolinha sobre outros apps, ler tela e assistente padrão só dentro do APK ' + (estado.apkVersao || 'v227') + ' instalado, com tuas permissões.',
+      '🔗 Contas: Google ' + (estado.googleConectado ? 'conectado (leitura; escrita só com tua confirmação).' : estado.googleConfigurado ? 'configurado, falta tu confirmar na tela oficial.' : 'ainda NÃO conectado — faltam os valores só no Render, nunca no chat.') + ' Casa Mibo/Google Home só nas telas oficiais, aparelho por aparelho.',
+      '🛡️ Limite honesto: não movimento dinheiro, não compro, não mando mensagem importante nem mexo em conta sem tua aprovação; senha/chave nunca no chat.',
+      x ? '👉 Próximo passo único agora: ' + x.titulo + ' — fala “próximo passo” que eu mostro só ele.' : '✅ Nenhum passo do núcleo pendente no servidor.',
+      'Na página, “ajuda” mostra a lista completa de comandos um por um.',
+    ].join('\n') };
+  }
+  if (['ja fiz','feito','pronto fiz','fiz','volta passo','desfaz passo'].includes(tn)) {
+    const x = inv.filaPassos[0];
+    return { tipo: 'passo-marcacao', reply: [
+      '📌 Senhor Chefe, marcar “ja fiz”/“volta passo” fica guardado no teu aparelho, na página da Jarves — aqui pelo servidor eu não marco nem desmarco nada, pra não fingir que avançou.',
+      x ? 'O passo que o servidor ainda vê pendente é: ' + x.titulo + '.' : 'No servidor não há passo do núcleo pendente.',
+      'Abre a Jarves no celular, fala “próximo passo” e depois “ja fiz” que ela passa pro seguinte naquele aparelho. Errou? “volta passo”.',
+    ].join('\n') };
+  }
+  if (['testa tudo','testar tudo','testa celular','testar celular','autoteste','testa ai','testa aí'].includes(tn)) {
+    const sim = b => b ? '✅' : '⏳';
+    return { tipo: 'testa-tudo-servidor', reply: [
+      '🩺 Teste do que eu consigo conferir daqui do servidor, Senhor Chefe — sem fingir teste do celular:',
+      sim(true) + ' Servidor no ar: Jarves ' + (estado.versao || '') + ' respondendo.',
+      sim(!!estado.geminiAtivo) + ' Gemini (cérebro/pesquisa): ' + (estado.geminiAtivo ? 'ligado.' : 'sem chave no servidor.'),
+      sim(!!estado.groqAtiva) + ' Groq (reserva grátis): ' + (estado.groqAtiva ? 'ligada.' : 'preparada, falta a chave só no Render.'),
+      sim(!!estado.bancoPermanente) + ' Memória permanente: ' + (estado.bancoPermanente ? 'banco ligado.' : 'ainda local-degradado + cópia no aparelho; falta o banco no Render.'),
+      sim(!!estado.googleConectado) + ' Conta Google: ' + (estado.googleConectado ? 'conectada.' : estado.googleConfigurado ? 'configurada, falta tua confirmação oficial.' : 'não conectada; faltam valores só no Render.'),
+      '📱 Celular (bolinha, ler tela, assistente, alarme, voz no A07) eu NÃO testo daqui: instala o APK ' + (estado.apkVersao || 'v227') + ' por cima, abre a Jarves dentro do app e fala “testa celular” lá dentro — aí o teste é no aparelho de verdade.',
+      '👉 Fala “próximo passo” que eu mostro só o passo único de agora.',
+    ].join('\n') };
+  }
+  if (['conectar google','conecta google','ligar google','conectar conta google','contas conectadas','conectar todos os apps','conectar apps','meu google'].includes(tn)) {
+    if (estado.googleConectado) return { tipo: 'google-estado', reply: '🔗 Google já conectado, Senhor Chefe (leitura de agenda/emails/Drive/YouTube; qualquer escrita só com tua confirmação). Fala “agenda google”, “meus emails”, “meus arquivos” ou “meu canal”.' };
+    if (estado.googleConfigurado) return { tipo: 'google-estado', reply: '🔗 Google configurado no servidor, Senhor Chefe — falta só tu confirmar na tela oficial do Google (link “conectar google” na página da Jarves, /auth/google). Senha só na tela do Google, nunca no chat. Depois eu leio agenda/emails/Drive/YouTube e escrita só com tua confirmação.' };
+    return { tipo: 'google-estado', reply: '🔗 Google ainda NÃO conectado, Senhor Chefe — e não é nas configurações do app: faltam os valores do cliente Google (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET) colados só no Render, em Environment. Nunca no chat. Depois disso, tu fala “conectar google” e confirma só na tela oficial do Google. Enquanto isso eu não leio tua agenda/emails de verdade.' };
   }
   return null;
 }
