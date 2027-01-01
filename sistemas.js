@@ -1,3 +1,7 @@
+// v252: contas Google (agenda/emails/arquivos/canal e escrita com
+// aprovacao) tambem no servidor — pela voz/APK ou variacao que escapar
+// da pagina, o Gemini nao inventa email/compromisso nem finge ter
+// marcado/enviado/criado; leitura real e previa/confirma moram na pagina.
 // v248: instalar APK/assistente/bolinha/ler tela/casa/memoria
 // permanente/minhas ias/versao tambem no servidor, do estado real —
 // pela voz/APK ou variacao que escapar da pagina, o Gemini nao inventa
@@ -214,6 +218,35 @@ export function comandoNucleoServidor(texto, estado = {}) {
   }
   if (['qual tua versao','qual sua versao','qual a versao','versao','versao atual','minha versao','atualizar jarves','atualiza jarves','tem versao nova'].includes(tn)) {
     return { tipo: 'versao', reply: '⚙️ Servidor na Jarves ' + (estado.versao || '') + ', Senhor Chefe (APK baixável ' + (estado.apkVersao || 'v227') + ' — a página sobe de versão sem recompilar o app). Pra recarregar a página limpa sem apagar memória/notas/lista, fala “atualizar jarves” NA PÁGINA aberta no celular; daqui do servidor eu não recarrego teu aparelho.' };
+  }
+  const leituraGoogle = {
+    'agenda google': '📅 tua agenda Google', 'minha agenda google': '📅 tua agenda Google',
+    'compromissos google': '📅 tua agenda Google', 'meus compromissos google': '📅 tua agenda Google',
+    'agenda do google': '📅 tua agenda Google', 'calendario google': '📅 tua agenda Google',
+    'meus emails': '📧 teus emails', 'meu email': '📧 teus emails', 'emails': '📧 teus emails',
+    'gmail': '📧 teus emails', 'meu gmail': '📧 teus emails', 'caixa de entrada': '📧 teus emails',
+    'emails novos': '📧 teus emails', 'email novo': '📧 teus emails',
+    'meus arquivos': '🗂️ teus arquivos do Drive', 'meu drive': '🗂️ teus arquivos do Drive',
+    'drive': '🗂️ teus arquivos do Drive', 'drive google': '🗂️ teus arquivos do Drive',
+    'arquivos do drive': '🗂️ teus arquivos do Drive', 'meus documentos': '🗂️ teus arquivos do Drive',
+    'documentos do drive': '🗂️ teus arquivos do Drive',
+    'meu canal': '▶️ teu canal do YouTube', 'meus videos': '▶️ teu canal do YouTube',
+    'meu canal youtube': '▶️ teu canal do YouTube', 'canal no youtube': '▶️ teu canal do YouTube',
+    'inscritos do canal': '▶️ teu canal do YouTube', 'meu canal no youtube': '▶️ teu canal do YouTube',
+  }[tn];
+  if (leituraGoogle) {
+    if (estado.googleConectado) return { tipo: 'google-leitura', reply: leituraGoogle + ', Senhor Chefe: Google conectado, mas a leitura de verdade sai na página da Jarves (ela busca na tua conta na hora) — fala o mesmo comando lá que eu mostro a lista real. Daqui do servidor eu não invento item nenhum.' };
+    if (estado.googleConfigurado) return { tipo: 'google-leitura', reply: leituraGoogle + ', Senhor Chefe: ainda NÃO consigo ler — falta tu confirmar na tela oficial do Google (fala “conectar google” na página). Senha só na tela do Google, nunca no chat. Não vou inventar nada da tua conta.' };
+    return { tipo: 'google-leitura', reply: leituraGoogle + ', Senhor Chefe: ainda NÃO consigo ler — Google não conectado, faltam os valores do cliente Google só no Render (nunca no chat). Depois tu confirma na tela oficial. Não vou inventar nada da tua conta.' };
+  }
+  if (/^(marca na agenda|manda email|mandar email|cria documento|criar documento|confirma marca|confirma email|confirma documento|cancela marca|cancela email)\b/.test(tn)) {
+    return { tipo: 'google-escrita-aprovacao', reply: [
+      '✋ Escrita na tua conta Google só com prévia e tua aprovação, Senhor Chefe — nada foi marcado, enviado nem criado agora.',
+      'Na página da Jarves fala a ordem completa (ex.: “marca na agenda amanhã 9h gravar vídeo” ou “manda email pra fulano@exemplo.com assunto: oi texto: tudo bem?”): eu mostro a prévia, guardo por 10 minutos e só executo depois que tu disser “confirma marca”/“confirma email” lá. “cancela marca”/“cancela email” descarta.',
+      estado.googleConectado
+        ? 'Google conectado: a prévia/confirmação na página executa de verdade na tua conta.'
+        : 'Google ainda não conectado: mesmo com a prévia, só executa depois de conectar na tela oficial (valores só no Render, senha nunca no chat).',
+    ].join('\n') };
   }
   return null;
 }
