@@ -14,5 +14,5 @@
     "test": "node --check index.js && node --check memory.js && node --check backend.js && node --check memoria-continua.js && node --check estudo-ocioso.js && node --check pesquisa.js && node --check conexoes.js && node --check sistemas.js && node --check resposta-rapida.js && node --check qualidade-resposta.js && node testes.mjs && node testes-memoria-remota.mjs && node testes-backend.mjs && node testes-memoria-continua.mjs && node testes-backend-completo.mjs"
   },
   "type": "module",
-  "version": "1.0.249"
+  "version": "1.0.250"
 }
