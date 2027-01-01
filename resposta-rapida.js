@@ -164,13 +164,13 @@ export function respostaRapida(texto, opcoes = {}) {
   // v231: fato estavel conhecido responde local na hora (teste v229:
   // capital do Japao 2,67s e piada 2,62s no Gemini). So fato que nao
   // muda; cargo/preco/taxa atual continua pesquisando com fontes.
-  const CAPITAIS = { brasil: 'Brasília', japao: 'Tóquio', portugal: 'Lisboa', argentina: 'Buenos Aires', franca: 'Paris', italia: 'Roma', espanha: 'Madri', alemanha: 'Berlim', inglaterra: 'Londres', 'estados unidos': 'Washington', eua: 'Washington', china: 'Pequim', russia: 'Moscou', mexico: 'Cidade do México', chile: 'Santiago', peru: 'Lima', colombia: 'Bogotá', uruguai: 'Montevidéu', paraguai: 'Assunção', bolivia: 'Sucre', venezuela: 'Caracas', canada: 'Ottawa', australia: 'Camberra', india: 'Nova Délhi', coreia: 'Seul', 'coreia do sul': 'Seul' };
+  const CAPITAIS = { brasil: ['do Brasil','Brasília'], japao: ['do Japão','Tóquio'], portugal: ['de Portugal','Lisboa'], argentina: ['da Argentina','Buenos Aires'], franca: ['da França','Paris'], italia: ['da Itália','Roma'], espanha: ['da Espanha','Madri'], alemanha: ['da Alemanha','Berlim'], inglaterra: ['da Inglaterra','Londres'], 'estados unidos': ['dos Estados Unidos','Washington'], eua: ['dos Estados Unidos','Washington'], china: ['da China','Pequim'], russia: ['da Rússia','Moscou'], mexico: ['do México','Cidade do México'], chile: ['do Chile','Santiago'], peru: ['do Peru','Lima'], colombia: ['da Colômbia','Bogotá'], uruguai: ['do Uruguai','Montevidéu'], paraguai: ['do Paraguai','Assunção'], bolivia: ['da Bolívia','Sucre'], venezuela: ['da Venezuela','Caracas'], canada: ['do Canadá','Ottawa'], australia: ['da Austrália','Camberra'], india: ['da Índia','Nova Délhi'], coreia: ['da Coreia do Sul','Seul'], 'coreia do sul': ['da Coreia do Sul','Seul'] };
   const cap = /^(jarves[, ]*)?(qual (e )?a )?capital d[oea]s? ([a-z ]+)$/.exec(t);
   if (cap && CAPITAIS[cap[4].trim()]) {
     const pais = cap[4].trim();
-    return { tipo: 'fato-estavel', reply: 'A capital de ' + pais + ' é ' + CAPITAIS[pais] + ', Senhor Chefe.' };
+    return { tipo: 'fato-estavel', reply: 'A capital ' + CAPITAIS[pais][0] + ' é ' + CAPITAIS[pais][1] + ', Senhor Chefe.' };
   }
-  if (/^(jarves[, ]*)?(conta |me conta |manda )?(uma )?piada( ai)?$/.test(t)) {
+  if (/^(jarves[, ]*)?(conta |me conta |manda )?(uma )?piada( curta| engracada| ai)?$/.test(t)) {
     const PIADAS = [
       'Por que o livro de matemática se suicidou? Porque tinha muitos problemas, Senhor Chefe.',
       'O que o pato falou pra pata? Vem quá, Senhor Chefe.',
@@ -181,7 +181,8 @@ export function respostaRapida(texto, opcoes = {}) {
       'Por que o computador foi ao médico? Porque estava com vírus, Senhor Chefe.',
     ];
     const dia = Math.floor(agora.getTime() / 86400000);
-    return { tipo: 'piada', reply: PIADAS[dia % PIADAS.length] };
+    const jaPediu = (String(opcoes.historico || '').match(/piada/gi) || []).length; // v245: pedir de novo nao repete a mesma piada
+    return { tipo: 'piada', reply: PIADAS[(dia + jaPediu) % PIADAS.length] };
   }
   if (/^(jarves[, ]*)?por ?que o ceu e azul$/.test(t)) {
     return { tipo: 'fato-estavel', reply: 'Porque a luz do Sol bate no ar e espalha mais a cor azul que as outras, Senhor Chefe — por isso o céu parece azul.' };
@@ -196,6 +197,7 @@ export function respostaRapida(texto, opcoes = {}) {
 export function limparRepeticao(reply) {
   let r = String(reply || '').trim();
   if (!r) return r;
+  r = r.replace(/^\s*(às suas ordens,?\s*senhor chefe\.?|claro,?\s*senhor chefe\.?|com certeza,?\s*senhor chefe\.?)\s+(?=[A-ZÀ-Ú0-9])/i, '').trim(); // v244: sem frase-muleta no comeco quando ja vem conteudo
   r = r.replace(/[\s\n]*(qual (é|eh|e) o pr[óo]ximo passo(,?\s*senhor chefe)?\?|e agora,?\s*senhor chefe\?|mais alguma coisa(,?\s*senhor chefe)?\?)\s*$/i, '').trim();
   // Sentença duplicada em seguida (ex.: "Feito. Feito.") vira uma só.
   const partes = r.split(/(?<=[.!?])\s+/);
