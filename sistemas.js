@@ -1,3 +1,11 @@
+// v257: casa no servidor sem fingir (controle): 'ligar/desligar tv',
+// 'acende/apaga a luz', 'permitir/bloquear aparelho', 'abrir camera' e
+// 'modo seguranca' escapando da pagina caiam no Gemini, que podia dizer
+// 'liguei'/'permitido'/'seguranca ativada' sem tocar no Wi-Fi dele.
+// Servidor nao enxerga a rede: devolve o comando exato pra pagina/APK no
+// mesmo Wi-Fi, permissao por aparelho (bloqueio manual vence a geral) e
+// so conta como feito se o aparelho confirmar. Pagina/APK interceptam
+// antes e comandam de verdade; aqui e so a rede de seguranca.
 // v256: alarme no servidor sem fingir (controle): 'alarme em N minutos',
 // 'alarme as HH:MM', 'meus alarmes' e 'cancela alarme' escapando da
 // pagina caiam no Gemini, que podia dizer 'alarme criado' sem tocar no
@@ -374,6 +382,41 @@ export function comandoNucleoServidor(texto, estado = {}) {
   }
   if (['alarme','cria alarme','criar alarme','coloca alarme','marca alarme','quero um alarme','despertador'].includes(tn)) {
     return { tipo: 'alarme-controle', reply: '⏰ Fala assim, Senhor Chefe: “alarme em 5 minutos” ou “alarme às 7:30 pra acordar”. Na página da Jarves aberta no aparelho (ou dentro do APK) esse comando agenda de verdade; daqui do servidor eu não agendo no celular.' };
+  }
+    // v257: casa (controle) — servidor nao alcanca o Wi-Fi nem finge.
+  const aparelhoCasa = /(tv|televisao|luz|lampada|led|ar condicionado|ar-condicionado|ventilador|geladeira|fogao|micro-ondas|microondas|maquina de lavar|tomada|interruptor|camera|roteador|caixa de som|som|chuveiro|aquecedor|umidificador|purificador|sirene|portao|fechadura|aspirador|cafeteira|forno|freezer|climatizador)/;
+  if (['aprovo todos os aparelhos','aprovar todos os aparelhos','permitir todos os aparelhos','bloquear todos os aparelhos','bloquear todos'].includes(tn)) {
+    return { tipo: 'casa-permissao', reply: '🏠 Permissão da casa fica guardada no teu aparelho, Senhor Chefe — daqui do servidor eu NÃO aprovei nem bloqueei nada. Abre a Jarves no celular e fala o mesmo comando lá: tua aprovação geral já tá registrada desde 28/12, e bloqueio manual de um aparelho vence a geral. Câmera Mibo continua só no app oficial, com QR/senha lá dentro.' };
+  }
+  const mPerm = tn.match(/^(permitir|permite|liberar|libera|bloquear|bloqueia|travar|trava)(?: o| a)? (?:aparelho )?(.+)$/);
+  if (mPerm && aparelhoCasa.test(mPerm[2])) {
+    const liberar = /^(permitir|permite|liberar|libera)$/.test(mPerm[1]);
+    const alvo = mPerm[2].trim();
+    return { tipo: 'casa-permissao', reply: '🔐 Daqui do servidor eu NÃO ' + (liberar ? 'permiti' : 'bloqueei') + ' “' + alvo + '”, Senhor Chefe — permissão por aparelho mora no teu celular. Abre a Jarves lá e fala “' + (liberar ? 'permitir ' : 'bloquear ') + alvo + '” que ela grava na hora' + (liberar ? '.' : ' (bloqueio manual vence tua aprovação geral).') };
+  }
+  if (/^(abrir|abre|ver|mostrar|mostra)( as| a| minhas)? cameras?$/.test(tn)) {
+    return { tipo: 'casa-camera', reply: [
+      '📷 Daqui do servidor eu NÃO abro imagem de câmera, Senhor Chefe — e não vou fingir que tô vendo tua casa.',
+      'Imagem só no app oficial (Mibo Smart/Google Home, senha só lá dentro) ou no painel da Jarves dentro do APK, no Wi-Fi de casa, com tua permissão por câmera.',
+      'Estado que eu guardo: fala “minhas câmeras” na página que ela mostra as 3 e o que falta vincular.',
+    ].join('\n') };
+  }
+  if (/^(ativar|ativa|ligar|desativar|desativa|desligar)? ?modo seguranca$/.test(tn) || tn === 'seguranca da casa') {
+    return { tipo: 'casa-seguranca', reply: [
+      '🛡️ Daqui do servidor eu NÃO ativei nem desativei modo segurança nenhum, Senhor Chefe.',
+      'Ele só existe dentro do APK instalado: escuta tua palavra-chave com notificação visível, registra o horário, liga só luz/sirene autorizada e abre a tela com botão grande Ligar 190 — quem toca é tu, nunca ligação automática.',
+      'E como tu mandou: segurança só depois da casa toda vinculada, sem pressa. Passo único: no Wi-Fi de casa, abre a Jarves dentro do app e fala “conectar casa tudo”.',
+    ].join('\n') };
+  }
+  const mCasa = tn.match(/^(ligar|liga|ligue|desligar|desliga|desligue|acender|acende|acenda|apagar|apaga|apague)(?: o| a)? (?:aparelho )?(.+)$/);
+  if (mCasa && aparelhoCasa.test(mCasa[2]) && !/^(alarme|escuta|voz|holograma|foco)\b/.test(mCasa[2])) {
+    const ligar = /^(ligar|liga|ligue|acender|acende|acenda)$/.test(mCasa[1]);
+    const alvo = mCasa[2].trim();
+    return { tipo: 'casa-controle', reply: [
+      '💡 Daqui do servidor eu NÃO ' + (ligar ? 'liguei' : 'desliguei') + ' “' + alvo + '”, Senhor Chefe — eu não enxergo teu Wi-Fi e não vou fingir que mexi.',
+      'Pra valer de verdade: no Wi-Fi de casa, abre a Jarves dentro do APK ' + (estado.apkVersao || 'v227') + ' e fala “' + (ligar ? 'ligar ' : 'desligar ') + alvo + '”. Só aparelho permitido obedece (bloqueio manual vence tua aprovação geral) e eu só conto como feito se ele confirmar.',
+      'Aparelho ainda não cadastrado? Lá dentro fala “conectar casa tudo” que eu descubro no Wi-Fi e registro os aprovados. Senha de aparelho/Wi-Fi nunca no chat.',
+    ].join('\n') };
   }
   return null;
 }
