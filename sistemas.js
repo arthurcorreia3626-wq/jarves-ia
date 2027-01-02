@@ -1,3 +1,6 @@
+// v254: controle abrir (youtube/instagram/loja/apps/mapa/ligar) no
+// servidor com link real — escapando da pagina, Gemini nao responde vago
+// nem finge que abriu; quem abre e a pagina/APK no aparelho dele.
 // v253: autonomia no servidor (minhas tarefas/resultados/rotinas e
 // resumo do trabalho sozinha) com contagem e titulos REAIS da fila —
 // escapando da pagina, o Gemini nao inventa tarefa, resultado nem rotina.
@@ -287,6 +290,41 @@ export function comandoNucleoServidor(texto, estado = {}) {
       '• Estudo ocioso: ' + (est.feitosHoje || 0) + '/' + (est.maxDia || 6) + ' hoje' + (est.estudando ? ', estudando agora' : '') + ' (só quando ninguém usa, com autoteste antes de guardar).',
       'Render grátis dorme sem tráfego — autonomia não é 24h. Dinheiro, compra, mensagem importante e conta só com tua aprovação.',
     ].join('\n') };
+  }
+
+  const abrirAlvos = {
+    'youtube': ['▶️ teu YouTube', 'https://youtube.com/@achadinhospracasa-081'],
+    'meu youtube': ['▶️ teu YouTube', 'https://youtube.com/@achadinhospracasa-081'],
+    'instagram': ['📸 teu Instagram', 'https://instagram.com/malvado.1998'],
+    'meu instagram': ['📸 teu Instagram', 'https://instagram.com/malvado.1998'],
+    'minha loja': ['🛍️ tua loja', 'https://www.magazinevoce.com.br/magazineachadinhopralar/'],
+    'loja': ['🛍️ tua loja', 'https://www.magazinevoce.com.br/magazineachadinhopralar/'],
+    'shopee': ['🛒 Shopee', 'https://shopee.com.br'],
+    'whatsapp': ['💬 WhatsApp', 'https://wa.me'],
+    'kwai': ['🎬 Kwai', 'https://kwai.com'],
+    'google': ['🌐 Google', 'https://google.com'],
+  };
+  const mAbrir = tn.match(/^(?:abrir|abre|abri)(?: o| a)? (.+)$/);
+  const alvoAbrir = abrirAlvos[tn] || (mAbrir ? abrirAlvos[mAbrir[1].trim()] : null);
+  if (alvoAbrir) {
+    return { tipo: 'abrir-controle', reply: [
+      alvoAbrir[0] + ', Senhor Chefe: ' + alvoAbrir[1],
+      'Daqui do servidor eu NÃO abro app no teu celular e não vou fingir que abri — quem abre de verdade é a página da Jarves aberta no aparelho (fala o mesmo comando lá que ela abre na hora) ou tu tocando no link acima.',
+      'Dentro do APK instalado, abrir app por nome também vale com tuas permissões do Android.',
+    ].join('\n') };
+  }
+  const mMapa = tn.match(/^(?:abrir |abre )?mapa(?: de| do| da| para| pra)?\s*(.*)$/);
+  if (mMapa && (tn.startsWith('mapa') || tn.includes(' mapa'))) {
+    const q = (mMapa[1] || '').trim();
+    return { tipo: 'abrir-mapa', reply: '🗺️ Mapa' + (q ? ' de ' + q : '') + ', Senhor Chefe: https://www.google.com/maps/search/' + encodeURIComponent(q || 'Recife') + '\nDaqui do servidor eu não abro o mapa no teu celular — toca no link ou fala o mesmo comando na página da Jarves aberta no aparelho que ela abre na hora.' };
+  }
+  const mLigar = tn.match(/^ligar(?: para| pra)?\s+([+0-9][0-9\s-]*)$/);
+  if (mLigar) {
+    const n = mLigar[1].replace(/[^0-9+]/g, '');
+    if (n.replace(/\D/g, '').length >= 8) return { tipo: 'ligar-controle', reply: '📞 Ligar pra ' + n + ', Senhor Chefe: toca aqui tel:' + n + ' — daqui do servidor eu não faço a chamada nem finjo que liguei; quem disca é teu celular, e tu confirma a ligação. Na página da Jarves, “ligar para ' + n + '” abre o discador direto.' };
+  }
+  if (tn === 'ligar' || tn === 'ligar para' || tn === 'fazer ligacao') {
+    return { tipo: 'ligar-controle', reply: '📞 Me diz o número, Senhor Chefe: “ligar para 81 99999-9999”. Daqui do servidor eu não disco — na página da Jarves esse comando abre o discador do teu celular e tu confirma.' };
   }
   return null;
 }
