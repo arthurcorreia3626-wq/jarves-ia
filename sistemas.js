@@ -1,3 +1,6 @@
+// v255: mapa/rota/como chegar e ligar certos (teste v254: pagina buscava
+// 'de Olinda' no Maps; rota nao existia e caia no Gemini). Servidor devolve
+// link de busca ou de rota real, sem fingir que abriu/discou.
 // v254: controle abrir (youtube/instagram/loja/apps/mapa/ligar) no
 // servidor com link real — escapando da pagina, Gemini nao responde vago
 // nem finge que abriu; quem abre e a pagina/APK no aparelho dele.
@@ -313,17 +316,22 @@ export function comandoNucleoServidor(texto, estado = {}) {
       'Dentro do APK instalado, abrir app por nome também vale com tuas permissões do Android.',
     ].join('\n') };
   }
-  const mMapa = tn.match(/^(?:abrir |abre )?mapa(?: de| do| da| para| pra)?\s*(.*)$/);
-  if (mMapa && (tn.startsWith('mapa') || tn.includes(' mapa'))) {
+  const mMapa = tn.match(/^(?:(?:abrir|abre) (?:o )?mapa|mapa|rota|como chegar)(?: (?:de|do|da|para|pra|em|ao|a))?\s*(.*)$/);
+  if (mMapa) {
     const q = (mMapa[1] || '').trim();
-    return { tipo: 'abrir-mapa', reply: '🗺️ Mapa' + (q ? ' de ' + q : '') + ', Senhor Chefe: https://www.google.com/maps/search/' + encodeURIComponent(q || 'Recife') + '\nDaqui do servidor eu não abro o mapa no teu celular — toca no link ou fala o mesmo comando na página da Jarves aberta no aparelho que ela abre na hora.' };
+    const rota = tn.startsWith('rota') || tn.startsWith('como chegar');
+    if (rota && !q) return { tipo: 'abrir-mapa', reply: '🗺️ Me diz pra onde, Senhor Chefe: “rota para Olinda” ou “como chegar em Recife”. Na página da Jarves esse comando abre a rota direto no Maps.' };
+    const link = rota
+      ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q)
+      : 'https://www.google.com/maps/search/' + encodeURIComponent(q || 'Recife');
+    return { tipo: 'abrir-mapa', reply: '🗺️ ' + (rota ? 'Rota pra ' + q : 'Mapa' + (q ? ' de ' + q : '')) + ', Senhor Chefe: ' + link + '\nDaqui do servidor eu não abro o mapa no teu celular — toca no link ou fala o mesmo comando na página da Jarves aberta no aparelho que ela abre na hora.' };
   }
-  const mLigar = tn.match(/^ligar(?: para| pra)?\s+([+0-9][0-9\s-]*)$/);
+  const mLigar = tn.match(/^(?:ligar|liga|ligue)(?: para| pra)?\s+([+0-9][0-9\s-]*)$/);
   if (mLigar) {
     const n = mLigar[1].replace(/[^0-9+]/g, '');
     if (n.replace(/\D/g, '').length >= 8) return { tipo: 'ligar-controle', reply: '📞 Ligar pra ' + n + ', Senhor Chefe: toca aqui tel:' + n + ' — daqui do servidor eu não faço a chamada nem finjo que liguei; quem disca é teu celular, e tu confirma a ligação. Na página da Jarves, “ligar para ' + n + '” abre o discador direto.' };
   }
-  if (tn === 'ligar' || tn === 'ligar para' || tn === 'fazer ligacao') {
+  if (tn === 'ligar' || tn === 'ligar para' || tn === 'liga' || tn === 'fazer ligacao') {
     return { tipo: 'ligar-controle', reply: '📞 Me diz o número, Senhor Chefe: “ligar para 81 99999-9999”. Daqui do servidor eu não disco — na página da Jarves esse comando abre o discador do teu celular e tu confirma.' };
   }
   return null;
