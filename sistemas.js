@@ -1,3 +1,8 @@
+// v256: alarme no servidor sem fingir (controle): 'alarme em N minutos',
+// 'alarme as HH:MM', 'meus alarmes' e 'cancela alarme' escapando da
+// pagina caiam no Gemini, que podia dizer 'alarme criado' sem tocar no
+// aparelho. Servidor calcula o alvo no fuso dele e manda o comando exato
+// pra pagina/APK, que e quem agenda de verdade (app fechado so no APK).
 // v255: mapa/rota/como chegar e ligar certos (teste v254: pagina buscava
 // 'de Olinda' no Maps; rota nao existia e caia no Gemini). Servidor devolve
 // link de busca ou de rota real, sem fingir que abriu/discou.
@@ -333,6 +338,42 @@ export function comandoNucleoServidor(texto, estado = {}) {
   }
   if (tn === 'ligar' || tn === 'ligar para' || tn === 'liga' || tn === 'fazer ligacao') {
     return { tipo: 'ligar-controle', reply: '📞 Me diz o número, Senhor Chefe: “ligar para 81 99999-9999”. Daqui do servidor eu não disco — na página da Jarves esse comando abre o discador do teu celular e tu confirma.' };
+  }
+
+  // v256: alarme (controle) — servidor nao agenda no aparelho nem finge.
+  const fmtSP = d => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  if (['meus alarmes','alarmes','quais alarmes','quais meus alarmes','ver alarmes'].includes(tn)) {
+    return { tipo: 'alarme-controle', reply: '⏰ Teus alarmes ficam guardados no teu aparelho, Senhor Chefe — daqui do servidor eu não enxergo a lista e não vou inventar. Abre a Jarves no celular e fala “meus alarmes” que ela mostra os de verdade, com hora e nome.' };
+  }
+  if (/^(cancela|cancelar|apaga|apagar|desliga|desligar)( o| os| meu| meus)? alarmes?( \d+| todos)?$/.test(tn)) {
+    return { tipo: 'alarme-controle', reply: '🔕 Daqui do servidor eu NÃO cancelei alarme nenhum, Senhor Chefe — quem cancela é a Jarves no teu aparelho. Abre ela no celular e fala “cancela alarme” que ela apaga os de verdade, inclusive os do app fechado dentro do APK.' };
+  }
+  const mAlarmeEm = tn.match(/^(?:cria|criar|coloca|colocar|marca|marcar|poe|por|ativa|ativar)? ?(?:um )?alarme em (\d{1,4}) (minuto|minutos|min|hora|horas|h)(?: (?:pra|para) (.+))?$/)
+    || tn.match(/^me (?:lembra|acorda) em (\d{1,4}) (minuto|minutos|min|hora|horas|h)(?: (?:pra|para) (.+))?$/);
+  if (mAlarmeEm) {
+    const n = parseInt(mAlarmeEm[1], 10);
+    const mult = mAlarmeEm[2].startsWith('h') ? 3600000 : 60000;
+    const alvo = new Date(Date.now() + n * mult);
+    const rotulo = (mAlarmeEm[3] || '').trim();
+    return { tipo: 'alarme-controle', reply: [
+      '⏰ Alarme em ' + n + ' ' + mAlarmeEm[2] + (rotulo ? ' pra ' + rotulo : '') + ' cai às ' + fmtSP(alvo) + ' no teu fuso, Senhor Chefe.',
+      'Daqui do servidor eu NÃO agendei no teu celular e não vou fingir que agendei. Pra valer de verdade, fala na página da Jarves aberta no aparelho (ou dentro do APK): “alarme em ' + n + ' ' + mAlarmeEm[2] + (rotulo ? ' pra ' + rotulo : '') + '” — ela agenda na hora, e dentro do APK toca mesmo com o app fechado.',
+    ].join('\n') };
+  }
+  const mAlarmeAs = tn.match(/^(?:cria|criar|coloca|colocar|marca|marcar|poe|por|ativa|ativar)? ?(?:um )?alarme (?:as|a|para as|pra as) (\d{1,2})(?:[:h](\d{2})?)?(?: (?:pra|para) (.+))?$/)
+    || tn.match(/^me acorda (?:as|a) (\d{1,2})(?:[:h](\d{2})?)?$/);
+  if (mAlarmeAs) {
+    const hh = String(parseInt(mAlarmeAs[1], 10)).padStart(2, '0');
+    const mm = String(parseInt(mAlarmeAs[2] || '0', 10)).padStart(2, '0');
+    const rotulo = (mAlarmeAs[3] || '').trim();
+    if (parseInt(hh, 10) > 23 || parseInt(mm, 10) > 59) return { tipo: 'alarme-controle', reply: '⏰ Essa hora não existe, Senhor Chefe (' + hh + ':' + mm + '). Fala assim: “alarme às 7:30” ou “alarme em 5 minutos”.' };
+    return { tipo: 'alarme-controle', reply: [
+      '⏰ Alarme às ' + hh + ':' + mm + (rotulo ? ' pra ' + rotulo : '') + ', Senhor Chefe — anotado o pedido, mas daqui do servidor eu NÃO agendei no teu celular.',
+      'Pra valer de verdade, fala na página da Jarves aberta no aparelho (ou dentro do APK): “alarme às ' + hh + ':' + mm + (rotulo ? ' pra ' + rotulo : '') + '” — ela agenda na hora, e dentro do APK toca mesmo com o app fechado.',
+    ].join('\n') };
+  }
+  if (['alarme','cria alarme','criar alarme','coloca alarme','marca alarme','quero um alarme','despertador'].includes(tn)) {
+    return { tipo: 'alarme-controle', reply: '⏰ Fala assim, Senhor Chefe: “alarme em 5 minutos” ou “alarme às 7:30 pra acordar”. Na página da Jarves aberta no aparelho (ou dentro do APK) esse comando agenda de verdade; daqui do servidor eu não agendo no celular.' };
   }
   return null;
 }
