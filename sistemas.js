@@ -1,3 +1,6 @@
+// v253: autonomia no servidor (minhas tarefas/resultados/rotinas e
+// resumo do trabalho sozinha) com contagem e titulos REAIS da fila —
+// escapando da pagina, o Gemini nao inventa tarefa, resultado nem rotina.
 // v252: contas Google (agenda/emails/arquivos/canal e escrita com
 // aprovacao) tambem no servidor — pela voz/APK ou variacao que escapar
 // da pagina, o Gemini nao inventa email/compromisso nem finge ter
@@ -246,6 +249,43 @@ export function comandoNucleoServidor(texto, estado = {}) {
       estado.googleConectado
         ? 'Google conectado: a prévia/confirmação na página executa de verdade na tua conta.'
         : 'Google ainda não conectado: mesmo com a prévia, só executa depois de conectar na tela oficial (valores só no Render, senha nunca no chat).',
+    ].join('\n') };
+  }
+  const aut = estado.autonomia || null;
+  const semAut = '🤖 Autonomia, Senhor Chefe: daqui eu não tenho a contagem da fila agora — fala “minhas tarefas” na página da Jarves que ela mostra a lista real. Não vou inventar tarefa nem resultado.';
+  if (['minhas tarefas','tarefas','tarefas pendentes','minha fila de tarefas','fila de tarefas','o que tu ta fazendo','o que voce esta fazendo','o que vc ta fazendo','ta trabalhando em que','trabalhando em que'].includes(tn)) {
+    if (!aut) return { tipo: 'autonomia-tarefas', reply: semAut };
+    const linhas = ['🤖 Minhas tarefas de verdade, Senhor Chefe: ' + (aut.pendentes || 0) + ' pendente(s)' + (aut.trabalhando && aut.atual ? ', trabalhando agora em “' + aut.atual + '”' : ', nenhuma rodando neste instante') + '.'];
+    (aut.tarefas || []).forEach((t, i) => linhas.push((i + 1) + '. ' + t));
+    if ((aut.pendentes || 0) > (aut.tarefas || []).length) linhas.push('…e mais ' + ((aut.pendentes || 0) - (aut.tarefas || []).length) + ' na fila (lista completa na página).');
+    if (aut.agendadas) linhas.push('⏰ ' + aut.agendadas + ' agendada(s) pra hora marcada' + (aut.proximaAgendada ? ' (próxima: ' + aut.proximaAgendada + ')' : '') + '.');
+    linhas.push(aut.resultadosNaoVistos ? '📬 ' + aut.resultadosNaoVistos + ' resultado(s) pronto(s) que tu ainda não viu — fala “resultados” na página.' : '📬 Nenhum resultado novo esperando.');
+    linhas.push('Pra me pôr pra trabalhar: “trabalha nisso: ...” — faço em segundo plano e entrego o resultado uma vez. Render grátis dorme sem tráfego, então não é 24h.');
+    return { tipo: 'autonomia-tarefas', reply: linhas.join('\n') };
+  }
+  if (['resultados','meus resultados','resultado das tarefas','resultados das tarefas','tem resultado','tem resultado novo'].includes(tn)) {
+    if (!aut) return { tipo: 'autonomia-resultados', reply: semAut };
+    return { tipo: 'autonomia-resultados', reply: aut.resultadosNaoVistos
+      ? '📬 Tem ' + aut.resultadosNaoVistos + ' resultado(s) pronto(s) que tu ainda não viu, Senhor Chefe. Fala “resultados” na página da Jarves que eu mostro o texto inteiro e marco como visto uma vez só — daqui eu não invento o conteúdo.'
+      : '📬 Nenhum resultado novo esperando, Senhor Chefe. Quando uma tarefa/rotina terminar, o resultado aparece uma vez na página. Pra começar: “trabalha nisso: ...”.' };
+  }
+  if (['minhas rotinas','rotinas','rotinas automaticas','minhas rotinas automaticas'].includes(tn)) {
+    if (!aut) return { tipo: 'autonomia-rotinas', reply: semAut };
+    if (!aut.rotinasTotal) return { tipo: 'autonomia-rotinas', reply: '🔁 Nenhuma rotina automática marcada, Senhor Chefe. Pra criar: “todo dia às 7h trabalha nisso: ...” na página — disparo sozinha no horário, com resultado uma vez. Dinheiro/mensagem/conta só com tua aprovação.' };
+    const linhas = ['🔁 Tuas rotinas automáticas, Senhor Chefe (' + aut.rotinasTotal + '):'];
+    (aut.rotinas || []).forEach((r, i) => linhas.push((i + 1) + '. ' + (r.hora || '?') + ' — ' + r.item + (r.pausada ? ' (pausada)' : '')));
+    if (aut.rotinasTotal > (aut.rotinas || []).length) linhas.push('…e mais ' + (aut.rotinasTotal - (aut.rotinas || []).length) + ' (lista completa na página, “cancela rotina N” apaga).');
+    return { tipo: 'autonomia-rotinas', reply: linhas.join('\n') };
+  }
+  if (['autonomia','trabalho sozinha','o que tu faz sozinha','o que voce faz sozinha','o que vc faz sozinha','trabalha sozinha'].includes(tn)) {
+    if (!aut) return { tipo: 'autonomia-resumo', reply: semAut };
+    const est = aut.estudo || {};
+    return { tipo: 'autonomia-resumo', reply: [
+      '🤖 Meu trabalho sozinha, estado real, Senhor Chefe:',
+      '• Tarefas: ' + (aut.pendentes || 0) + ' pendente(s)' + (aut.trabalhando && aut.atual ? ', rodando “' + aut.atual + '” agora' : '') + '; resultados novos: ' + (aut.resultadosNaoVistos || 0) + '.',
+      '• Rotinas automáticas: ' + (aut.rotinasTotal || 0) + ' · vigilâncias ativas: ' + (aut.vigilancias || 0) + ' · perguntas pendentes guardadas: ' + (aut.perguntasPendentes || 0) + '.',
+      '• Estudo ocioso: ' + (est.feitosHoje || 0) + '/' + (est.maxDia || 6) + ' hoje' + (est.estudando ? ', estudando agora' : '') + ' (só quando ninguém usa, com autoteste antes de guardar).',
+      'Render grátis dorme sem tráfego — autonomia não é 24h. Dinheiro, compra, mensagem importante e conta só com tua aprovação.',
     ].join('\n') };
   }
   return null;
